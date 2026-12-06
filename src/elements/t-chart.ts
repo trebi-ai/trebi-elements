@@ -49,6 +49,10 @@ function json(text: string | null, what: string): unknown {
 	}
 }
 
+/** The series form to load: the mark of the spec, or all forms for a raw option. */
+const formOf = (spec: ChartSpec | null, raw: unknown) =>
+	spec && !spec.option && !raw ? markOf(spec) : "all";
+
 const isOffline = (err: unknown) =>
 	err instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false);
 
@@ -220,6 +224,7 @@ export class TChart extends HTMLElement implements Snapshottable {
 			}
 			if (this.#spec) {
 				this.#show("loading");
+				this.#preload(this.#spec);
 				const rows = await this.#fetch(this.#spec);
 				if (gen !== this.#gen) return;
 				this.#rows = rows;
@@ -233,6 +238,16 @@ export class TChart extends HTMLElement implements Snapshottable {
 			if (gen !== this.#gen) return;
 			if (isOffline(err)) this.#show("offline", "You are offline");
 			else this.#show("error", err instanceof Error ? err.message : String(err));
+		}
+	}
+
+	/** Starts the chart modules while the rows load. #draw waits for the same promise. */
+	#preload(spec: ChartSpec): void {
+		try {
+			const raw = json(this.getAttribute("option"), "The option attribute");
+			loadChartModules(formOf(spec, raw)).catch(() => {});
+		} catch {
+			// #draw shows the fault of a bad option.
 		}
 	}
 
@@ -263,8 +278,7 @@ export class TChart extends HTMLElement implements Snapshottable {
 			const raw = json(this.getAttribute("option"), "The option attribute") as
 				| Record<string, unknown>
 				| undefined;
-			const form = spec && !spec.option && !raw ? markOf(spec) : "all";
-			await loadChartModules(form);
+			await loadChartModules(formOf(spec, raw));
 			if (gen !== this.#gen) return;
 			if (!this.#chart) {
 				const chart = await initChart(this.#canvas);
