@@ -24,6 +24,15 @@ export interface HyparquetOptions {
 const DEFAULT_FOOTER = 64 * 1024;
 const DEFAULT_CACHE = 64 * 1024 * 1024;
 const MICROS = Symbol("micros");
+/** The most files that one query reads at the same time. */
+const READ_PARALLEL = 4;
+
+/** One file of a query and its row window. */
+interface FileRead {
+	f: IndexFile;
+	from: number;
+	to?: number;
+}
 
 /** The text of a failed answer. The daemon sends {"error":{"message"}}. */
 async function failure(res: Response): Promise<ReadError> {
@@ -253,24 +262,24 @@ export class HyparquetReader implements Reader {
 				? offset + q.limit
 				: Number.POSITIVE_INFINITY;
 
-		const rows: Row[] = [];
-		let skip = plain ? offset : 0;
+		let rows: Row[] = [];
 		let complete = true;
-		for (const f of files) {
-			if (rows.length >= enough) {
-				complete = false;
-				break;
+		const where = q.where;
+		const keep = (got: Row[]) => (where ? got.filter((r) => schema.matches(r, where)) : got);
+		if (plain || enough === Number.POSITIVE_INFINITY) {
+			// All planned files are needed, so they read at the same time.
+			const parts = await this.#readAll(ds, this.#plan(files, q, plain), schema, wanted, filter);
+			rows = parts.flatMap(keep);
+		} else {
+			// A where with a limit: read in order and stop when enough rows match.
+			for (const f of files) {
+				if (rows.length >= enough) {
+					complete = false;
+					break;
+				}
+				for (const r of keep(await this.#readFile(ds, f, schema, wanted, filter, 0, undefined)))
+					rows.push(r);
 			}
-			if (plain && skip >= f.rows) {
-				skip -= f.rows;
-				continue;
-			}
-			const from = plain ? skip : 0;
-			const to =
-				plain && q.limit !== undefined ? Math.min(f.rows, from + q.limit - rows.length) : undefined;
-			skip = 0;
-			const got = await this.#readFile(ds, f, schema, wanted, filter, from, to);
-			for (const r of got) if (!q.where || schema.matches(r, q.where)) rows.push(r);
 		}
 
 		const done = plain
@@ -283,6 +292,58 @@ export class HyparquetReader implements Reader {
 			asOf: idx.as_of,
 		};
 		if (complete || plain) out.total = done.total;
+		return out;
+	}
+
+	/** The files to read and the row window of each. A plain query skips and limits by the row counts of the index. */
+	#plan(files: IndexFile[], q: RowsQuery, plain: boolean): FileRead[] {
+		if (!plain) return files.map((f) => ({ f, from: 0 }));
+		let skip = q.offset ?? 0;
+		let left = q.limit ?? Number.POSITIVE_INFINITY;
+		const out: FileRead[] = [];
+		for (const f of files) {
+			if (left <= 0) break;
+			if (skip >= f.rows) {
+				skip -= f.rows;
+				continue;
+			}
+			const from = skip;
+			skip = 0;
+			if (q.limit === undefined) {
+				out.push({ f, from });
+				continue;
+			}
+			const to = Math.min(f.rows, from + left);
+			left -= to - from;
+			out.push({ f, from, to });
+		}
+		return out;
+	}
+
+	/** Reads the planned files, at most READ_PARALLEL at a time. The result keeps the plan order. */
+	async #readAll(
+		ds: string,
+		plan: FileRead[],
+		schema: Schema,
+		columns: string[],
+		filter: ParquetQueryFilter | undefined,
+	): Promise<Row[][]> {
+		const out: Row[][] = new Array(plan.length);
+		let next = 0;
+		let failed = false;
+		const worker = async () => {
+			while (next < plan.length && !failed) {
+				const i = next++;
+				const p = plan[i] as FileRead;
+				try {
+					out[i] = await this.#readFile(ds, p.f, schema, columns, filter, p.from, p.to);
+				} catch (err) {
+					failed = true;
+					throw err;
+				}
+			}
+		};
+		await Promise.all(Array.from({ length: Math.min(READ_PARALLEL, plan.length) }, worker));
 		return out;
 	}
 

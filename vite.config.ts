@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import { duckdbFiles } from "./scripts/duckdb-files";
+import { preloadGraph } from "./scripts/preload-graph";
 
 // The build ships the chart schema, so that a page and the guide can link to it.
 const schema: Plugin = {
@@ -28,10 +29,10 @@ const viewer: Plugin = {
 	},
 };
 
-// Five entries with stable names, and hashed chunks. The daemon serves the entries
-// with no-cache and the chunks as immutable.
+// Five entries with stable names, and hashed chunks. The entries get a short max-age and
+// the chunks are immutable. preload.json holds the import graph for modulepreload tags.
 export default defineConfig({
-	plugins: [schema, viewer, duckdbFiles()],
+	plugins: [schema, viewer, duckdbFiles(), preloadGraph()],
 	// A library build keeps process.env. The page has no process, so ECharts would fail there.
 	define: { "process.env.NODE_ENV": '"production"' },
 	build: {

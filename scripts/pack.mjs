@@ -116,6 +116,20 @@ for (const [name, url] of Object.entries(imports)) {
 		throw new Error(`import map "${name}" names ${url}, which is not packed`);
 }
 
+// Each path of preload.json must be a packed file of elements@1.
+const preload = JSON.parse(readFileSync(path.join(root, "dist/preload.json"), "utf8"));
+for (const [group, lists] of [
+	["entries", preload.entries],
+	["lazy", preload.lazy],
+]) {
+	for (const [name, list] of Object.entries(lists)) {
+		for (const file of list) {
+			if (!elements.files[file])
+				throw new Error(`preload.json ${group}["${name}"] names ${file}, which is not packed`);
+		}
+	}
+}
+
 const tarball = `trebi-elements_${version}.tar.gz`;
 execFileSync("tar", ["-czf", path.join(out, tarball), "-C", out, "elements@1", "react@1"], {
 	env: { ...process.env, COPYFILE_DISABLE: "1" },

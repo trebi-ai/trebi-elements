@@ -204,4 +204,53 @@ describe("HyparquetReader", () => {
 		expect(missing).toBeInstanceOf(ReadError);
 		expect(missing).toMatchObject({ code: "http", status: 404 });
 	});
+	it("reads the files of an aggregate in parallel", async () => {
+		const f = fixtureFetch();
+		let open = 0;
+		let most = 0;
+		const counting: typeof fetch = async (input, init) => {
+			open++;
+			most = Math.max(most, open);
+			try {
+				await new Promise((r) => setTimeout(r, 5));
+				return await f.fetch(input, init);
+			} finally {
+				open--;
+			}
+		};
+		const q = {
+			groupBy: ["owner"],
+			aggregates: [{ fn: "count" as const, as: "n" }],
+			orderBy: ["owner"],
+		};
+		const r = new HyparquetReader(base, { fetch: counting, footerBytes: 4096 });
+		await r.index("deals");
+		const rs = await r.read("deals", q);
+		expect(most).toBeGreaterThan(1);
+		expect(rs.rows.map((x) => x.n)).toEqual([300, 300, 300, 300]);
+		// A plain read joins the files in index order: the same rows as a sort by created_at.
+		const plainRows = (await r.read("deals", {})).rows;
+		expect(plainRows).toEqual(await everyRow());
+	});
+
+	it("a where with a limit stays serial and stops early", async () => {
+		const { reader: r, hits } = reader();
+		const rs = await r.read("deals", { where: { owner: "Ana" }, limit: 3, columns: ["id"] });
+		expect(rs.rows).toHaveLength(3);
+		expect(hits.some((h) => h.path.includes("month=2026-11"))).toBe(false);
+		expect(rs.total).toBeUndefined();
+	});
+
+	it("plain offset and limit read the planned ranges only", async () => {
+		const all = await everyRow();
+		const { reader: r, hits } = reader();
+		const rs = await r.read("deals", { offset: 598, limit: 4, columns: ["id"] });
+		expect(rs.rows.map((x) => x.id)).toEqual(all.slice(598, 602).map((x) => x.id));
+		expect(hits.filter((h) => h.path.includes("month=2026-10")).length).toBeGreaterThan(0);
+		expect(hits.filter((h) => h.path.includes("month=2026-11")).length).toBeGreaterThan(0);
+		const { reader: r2, hits: h2 } = reader();
+		const first = await r2.read("deals", { limit: 4, columns: ["id"] });
+		expect(first.rows.map((x) => x.id)).toEqual(all.slice(0, 4).map((x) => x.id));
+		expect(h2.some((h) => h.path.includes("month=2026-11"))).toBe(false);
+	});
 });
