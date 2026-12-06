@@ -86,6 +86,9 @@ describe("canvas viewer", () => {
 		for (const b of boards) expect(inside(b.getBoundingClientRect(), outer)).toBe(true);
 		expect(c.readout()).toBe(`${Math.round(c.viewer.camera.zoom * 100)}%`);
 		expect(c.root.querySelectorAll(".nt.t1")).toHaveLength(5);
+		for (const t of c.root.querySelectorAll<HTMLElement>(".nt.t1")) {
+			expect(t.offsetHeight, `one line: ${t.textContent}`).toBeLessThan(t.offsetWidth);
+		}
 		expect(c.board("Architecture.dc.html").textContent).toContain("Structure");
 	});
 
