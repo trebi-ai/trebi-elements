@@ -13,8 +13,8 @@ const budgets = {
 	"index.js": 60 * 1024,
 	// The doc viewer imports the elements, so its figure holds them too.
 	"doc.js": 60 * 1024,
-	// The canvas viewer imports no elements.
-	"canvas.js": 8 * 1024,
+	// The canvas viewer imports no elements. It holds Play.
+	"canvas.js": 10 * 1024,
 	// Each board page of a canvas loads it.
 	"board.js": 1024,
 };

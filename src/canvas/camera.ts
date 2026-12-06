@@ -175,3 +175,59 @@ export function centerOn(c: Camera, r: Rect, view: Size): Camera {
 		zoom: c.zoom,
 	};
 }
+
+/** The most that one wheel step with Ctrl or ⌘ moves deltaY, so one step zooms at most about ×1.28. */
+export const WHEEL_ZOOM_MAX = 25;
+
+export interface WheelInput {
+	deltaX: number;
+	deltaY: number;
+	deltaMode: number;
+	ctrlKey: boolean;
+	metaKey: boolean;
+	shiftKey: boolean;
+}
+
+/**
+ * What a wheel event does. Ctrl (a trackpad pinch) or ⌘ zooms. Any other wheel pans in x and
+ * y. Shift with only deltaY pans in x. pageH is the height of a page for deltaMode 2.
+ */
+export function wheelAction(
+	e: WheelInput,
+	pageH: number,
+): { zoom: number } | { dx: number; dy: number } {
+	const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? pageH : 1;
+	if (e.ctrlKey || e.metaKey) {
+		const d = Math.max(-WHEEL_ZOOM_MAX, Math.min(WHEEL_ZOOM_MAX, e.deltaY * unit));
+		return { zoom: Math.exp(-d * 0.01) };
+	}
+	if (e.shiftKey && e.deltaX === 0) return { dx: 0 - e.deltaY * unit, dy: 0 };
+	return { dx: 0 - e.deltaX * unit, dy: 0 - e.deltaY * unit };
+}
+
+/** The scale of a board in the Play stage: it fits with pad pixels around it, and never goes above 1. */
+export function playScale(board: Size, stage: Size, pad: number): number {
+	const fit = Math.min((stage.w - 2 * pad) / board.w, (stage.h - 2 * pad) / board.h);
+	return Math.max(0.01, Math.min(1, Number.isFinite(fit) ? fit : 1));
+}
+
+/** The board that a URL points to, or null. The query and the hash do not count. */
+export function boardOfUrl(doc: CanvasDoc, href: string, base: URL): string | null {
+	let u: URL;
+	try {
+		u = new URL(href, base);
+	} catch {
+		return null;
+	}
+	u.search = "";
+	u.hash = "";
+	const dir = new URL("./", base).href;
+	if (!u.href.startsWith(dir)) return null;
+	let path: string;
+	try {
+		path = u.href.slice(dir.length).split("/").map(decodeURIComponent).join("/");
+	} catch {
+		return null;
+	}
+	return Object.hasOwn(doc.boards ?? {}, path) ? path : null;
+}

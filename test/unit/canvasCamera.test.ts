@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+	boardOfUrl,
 	boardOrder,
 	boundsOf,
 	type CanvasDoc,
@@ -11,8 +12,11 @@ import {
 	MIN_ZOOM,
 	noteRect,
 	pan,
+	playScale,
 	toScreen,
 	visibleBoards,
+	WHEEL_ZOOM_MAX,
+	wheelAction,
 	zoomAt,
 } from "../../src/canvas/camera";
 
@@ -117,5 +121,91 @@ describe("canvas camera", () => {
 		const wide = noteRect(plan.notes?.row1 as NonNullable<CanvasDoc["notes"]>[string]);
 		expect(wide.w).toBe(3120);
 		expect(hiddenLabels(plan, 0.09, [wide])).toContain("Architecture.dc.html");
+	});
+});
+
+const wheel = (o: Partial<Parameters<typeof wheelAction>[0]>) => ({
+	deltaX: 0,
+	deltaY: 0,
+	deltaMode: 0,
+	ctrlKey: false,
+	metaKey: false,
+	shiftKey: false,
+	...o,
+});
+
+describe("wheelAction", () => {
+	it("pans x and y with a plain wheel", () => {
+		expect(wheelAction(wheel({ deltaX: 30, deltaY: 40 }), 700)).toEqual({ dx: -30, dy: -40 });
+	});
+
+	it("pans x with Shift and only deltaY", () => {
+		expect(wheelAction(wheel({ deltaY: 40, shiftKey: true }), 700)).toEqual({ dx: -40, dy: 0 });
+		expect(wheelAction(wheel({ deltaX: 5, deltaY: 40, shiftKey: true }), 700)).toEqual({
+			dx: -5,
+			dy: -40,
+		});
+	});
+
+	it("zooms with ctrlKey and metaKey", () => {
+		const a = wheelAction(wheel({ deltaY: -10, ctrlKey: true }), 700);
+		expect(a).toEqual({ zoom: Math.exp(0.1) });
+		const b = wheelAction(wheel({ deltaY: 10, metaKey: true }), 700);
+		expect(b).toEqual({ zoom: Math.exp(-0.1) });
+	});
+
+	it("caps the zoom step", () => {
+		expect(WHEEL_ZOOM_MAX).toBe(25);
+		const a = wheelAction(wheel({ deltaY: -500, ctrlKey: true }), 700) as { zoom: number };
+		expect(a.zoom).toBeCloseTo(Math.exp(0.25));
+		const b = wheelAction(wheel({ deltaY: 500, ctrlKey: true }), 700) as { zoom: number };
+		expect(b.zoom).toBeCloseTo(Math.exp(-0.25));
+	});
+
+	it("scales the unit by deltaMode", () => {
+		expect(wheelAction(wheel({ deltaY: 2, deltaMode: 1 }), 700)).toEqual({ dx: 0, dy: -32 });
+		expect(wheelAction(wheel({ deltaY: 1, deltaMode: 2 }), 700)).toEqual({ dx: 0, dy: -700 });
+	});
+});
+
+describe("playScale", () => {
+	it("keeps a small board at 1 and fits a big board inside the pad", () => {
+		expect(playScale({ w: 390, h: 844 }, { w: 1600, h: 1000 }, 24)).toBe(1);
+		const s = playScale({ w: 1440, h: 900 }, { w: 800, h: 600 }, 24);
+		expect(s).toBeCloseTo((800 - 48) / 1440);
+		expect(1440 * s).toBeLessThanOrEqual(800 - 48);
+		expect(900 * s).toBeLessThanOrEqual(600 - 48);
+		expect(playScale({ w: 100, h: 100 }, { w: 0, h: 0 }, 24)).toBeGreaterThan(0);
+	});
+});
+
+describe("boardOfUrl", () => {
+	const doc: CanvasDoc = {
+		boards: {
+			"boards/sign in.html": { x: 0, y: 0, w: 10, h: 10 },
+			"Main.html": { x: 0, y: 0, w: 10, h: 10 },
+		},
+	};
+	const base = new URL("https://content.example/a/k3/");
+
+	it("maps a path with encoded segments to a board", () => {
+		expect(boardOfUrl(doc, "https://content.example/a/k3/boards/sign%20in.html", base)).toBe(
+			"boards/sign in.html",
+		);
+		expect(boardOfUrl(doc, "Main.html", base)).toBe("Main.html");
+	});
+
+	it("drops the query and the hash", () => {
+		expect(boardOfUrl(doc, "https://content.example/a/k3/Main.html?x=1#top", base)).toBe(
+			"Main.html",
+		);
+	});
+
+	it("gives null outside the base, for a file that is not a board, and for a bad URL", () => {
+		expect(boardOfUrl(doc, "https://content.example/a/other/Main.html", base)).toBeNull();
+		expect(boardOfUrl(doc, "https://other.example/a/k3/Main.html", base)).toBeNull();
+		expect(boardOfUrl(doc, "https://content.example/a/k3/notes.html", base)).toBeNull();
+		expect(boardOfUrl(doc, "https://content.example/a/k3/%E0%A4%A.html", base)).toBeNull();
+		expect(boardOfUrl(doc, "http://[bad", base)).toBeNull();
 	});
 });

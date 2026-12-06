@@ -1,6 +1,7 @@
-import type { PageEventData } from "../runtime/protocol";
+import type { HostEventData, PageEventData } from "../runtime/protocol";
 import {
 	type BoardSpec,
+	boardOfUrl,
 	boardOrder,
 	boundsOf,
 	type Camera,
@@ -15,17 +16,23 @@ import {
 	type NoteSpec,
 	noteRect,
 	pan,
+	playScale,
 	type Rect,
 	type Size,
 	TITLE_PX,
 	toScreen,
 	visibleBoards,
+	wheelAction,
 	zoomAt,
 } from "./camera";
 
-/** The part of the runtime that the viewer uses. */
+/** The part of the runtime that the viewer uses. The host steers Play. */
 export interface CanvasHost {
-	emit(name: "canvas.open", data: PageEventData["canvas.open"]): void;
+	emit<N extends "canvas.open" | "canvas.close">(name: N, data: PageEventData[N]): void;
+	on<N extends "canvas.play" | "canvas.stop">(
+		name: N,
+		fn: (data: HostEventData[N]) => void,
+	): () => void;
 }
 
 export interface CanvasOptions {
@@ -44,6 +51,17 @@ const FIT_PAD = 48;
 const ZOOM_STEP = 1.25;
 const KEY_PAN = 80;
 const FRAME_DELAY_MS = 120;
+const PLAY_PAD = 24;
+const PROTOCOL = "trebi-artifact/1";
+const ARROW =
+	'<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/** The gesture events of WebKit: a trackpad pinch in Safari and in Trebi.app. */
+interface WebKitGestureEvent extends UIEvent {
+	scale: number;
+	clientX: number;
+	clientY: number;
+}
 
 const STYLE = `
 :host { display: block; position: relative; overflow: clip; height: 100%; color: var(--t-foreground); font: 13px/1.4 var(--t-font-sans); }
@@ -56,6 +74,16 @@ const STYLE = `
 .lb { position: absolute; left: 0; bottom: 100%; max-width: 100%; margin-bottom: calc(${LABEL_GAP}px * var(--inv)); font-size: calc(${LABEL_PX}px * var(--inv)); line-height: ${LABEL_LINE}; color: var(--t-muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8%; box-sizing: border-box; text-align: center; color: var(--t-muted-foreground); font-size: calc(14px * var(--inv)); overflow: hidden; }
 .bd iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: none; border-radius: inherit; }
+iframe.ld { opacity: 0; }
+.bd.ld .cd { flex-direction: column; gap: calc(10px * var(--inv)); }
+:host([data-state="loading"]) .st::before, .bd.ld .cd::after, .ps.ld::after { content: ""; box-sizing: border-box; width: calc(20px * var(--inv, 1)); height: calc(20px * var(--inv, 1)); border: calc(2px * var(--inv, 1)) solid var(--t-border-strong); border-top-color: var(--t-primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
+.ps.ld::after { position: absolute; left: 50%; top: 50%; margin: -10px 0 0 -10px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .st::before, .cd::after, .ps::after { animation-duration: 3s !important; } }
+.pp { position: absolute; display: none; z-index: 1; transform: translate(-100%, -100%); font: inherit; font-size: calc(11px * var(--inv)); line-height: 1.3; padding: calc(1px * var(--inv)) calc(6px * var(--inv)); color: var(--t-foreground); background: var(--t-panel); border: calc(1px * var(--inv)) solid var(--t-border); border-radius: calc(4px * var(--inv)); cursor: pointer; }
+.bd:hover + .pp, .bd:focus + .pp, .pp:hover, .pp:focus-visible { display: block; }
+@media (hover: none) { .pp { display: block; } }
+.pp.hd { display: none !important; }
 .sh { position: absolute; inset: 0; z-index: 1; }
 .nt { position: absolute; width: max-content; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; color: var(--t-muted-foreground); font-size: ${NOTE_PX}px; line-height: 1.3; }
 .nt.t1 { color: var(--t-foreground); font-size: ${TITLE_PX}px; font-weight: 600; line-height: 1.15; }
@@ -66,22 +94,45 @@ const STYLE = `
 .zc .fit { border-left: 1px solid var(--t-border); border-radius: 0 4px 4px 0; }
 .zc output { padding: 2px 6px; min-width: 3.5em; text-align: center; color: var(--t-muted-foreground); font-variant-numeric: tabular-nums; }
 .st { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--t-muted-foreground); }
-:host([data-state="empty"]) .st, :host([data-state="error"]) .st, :host([data-state="offline"]) .st { display: flex; }
+:host([data-state="loading"]) .st, :host([data-state="empty"]) .st, :host([data-state="error"]) .st, :host([data-state="offline"]) .st { display: flex; }
 :host([data-state="error"]) .st { color: var(--t-fail); }
 :host(:not([data-state="ready"])) .zc, :host(:not([data-state="ready"])) .sf { display: none; }
+.pl { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--t-background); outline: none; }
+.pl[hidden] { display: none; }
+.pb { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--t-border); background: var(--t-panel); font-size: 12px; }
+.pb button { font: inherit; color: var(--t-foreground); background: none; border: 0; border-radius: 4px; padding: 3px 8px; cursor: pointer; width: auto; }
+.pb button:hover:not(:disabled) { background: var(--t-accent); }
+.pb button:disabled { opacity: 0.4; cursor: default; }
+.pb button:focus-visible { outline: 2px solid var(--t-primary); outline-offset: 1px; }
+.pb .bk { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.pt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; padding-left: 8px; }
+.pb .sp { flex: 1; }
+.pb output { color: var(--t-muted-foreground); font-variant-numeric: tabular-nums; padding: 0 6px; white-space: nowrap; }
+.ps { position: relative; flex: 1; overflow: hidden; }
+.ps iframe { position: absolute; border: 0; background: #fff; transform-origin: 0 0; box-shadow: 0 1px 12px rgb(0 0 0 / 0.25); }
 `;
 
 interface BoardView {
 	path: string;
 	spec: BoardSpec;
 	el: HTMLElement;
+	/** The Play button over the label. */
+	play: HTMLElement;
 	frame: HTMLIFrameElement | null;
+}
+
+/** The board in Play and its frame. A link to another file of the bundle shows in the same stage. */
+interface PlayView {
+	path: string;
+	frame: HTMLIFrameElement;
 }
 
 /**
  * The viewer of a canvas: the boards of canvas.json on one surface with pan and zoom. Each
- * visible board shows its HTML file in a sandboxed frame. A double-click or Enter on a board
- * posts canvas.open to the host.
+ * visible board shows its HTML file in a sandboxed frame. Play shows one board at a time in a
+ * layer over the canvas, in the order of the boards. The viewer tells the host about each
+ * change of Play with canvas.open and canvas.close. The host steers it with canvas.play and
+ * canvas.stop.
  */
 export class CanvasViewer {
 	readonly #host: HTMLElement;
@@ -95,6 +146,21 @@ export class CanvasViewer {
 	readonly #maxFrames: number;
 	readonly #minFrameWidth: number;
 	readonly #resize: ResizeObserver;
+	readonly #layer: HTMLElement;
+	readonly #stage: HTMLElement;
+	readonly #playTitle: HTMLElement;
+	readonly #playCount: HTMLOutputElement;
+	readonly #prev: HTMLButtonElement;
+	readonly #next: HTMLButtonElement;
+	readonly #offHost: (() => void)[] = [];
+	#play: PlayView | null = null;
+	/** A canvas.play of the host that came before the canvas loaded. */
+	#pendingPlay: { board?: string } | null = null;
+	/** The frames of the first sync after show() that did not load yet. null until that sync. */
+	#firstFrames: Set<HTMLIFrameElement> | null = null;
+	#framesDone = false;
+	#framesWaiters: (() => void)[] = [];
+	#gesture: { scale: number; at: { x: number; y: number } } | null = null;
 	#doc: CanvasDoc = { boards: {} };
 	#boards = new Map<string, BoardView>();
 	#labels = new Map<string, HTMLElement>();
@@ -136,11 +202,53 @@ export class CanvasViewer {
 			this.#readout,
 			button(doc, "+", "Zoom in", () => this.zoomBy(ZOOM_STEP)),
 			button(doc, "Fit", "Show all boards", () => this.fit(), "fit"),
+			button(doc, "Play", "Play the boards", () => this.play()),
 		);
-		this.#root.replaceChildren(style, this.#vp, zc);
+		this.#layer = el(doc, "div", "pl");
+		this.#layer.hidden = true;
+		this.#layer.tabIndex = -1;
+		this.#layer.setAttribute("role", "region");
+		this.#layer.setAttribute("aria-label", "Play");
+		const bar = el(doc, "div", "pb");
+		const back = button(doc, "Back to the canvas", "Back to the canvas", () => this.stop(), "bk");
+		back.title = "Back to the canvas (Esc)";
+		back.insertAdjacentHTML("afterbegin", ARROW);
+		this.#playTitle = el(doc, "span", "pt");
+		this.#playCount = doc.createElement("output");
+		this.#prev = button(doc, "‹", "Previous board", () => this.step(-1));
+		this.#next = button(doc, "›", "Next board", () => this.step(1));
+		bar.append(
+			back,
+			this.#playTitle,
+			el(doc, "span", "sp"),
+			this.#playCount,
+			this.#prev,
+			this.#next,
+			button(doc, "↺", "Restart from the first board", () => this.restart()),
+		);
+		this.#stage = el(doc, "div", "ps");
+		this.#layer.append(bar, this.#stage);
+		this.#root.replaceChildren(style, this.#vp, zc, this.#layer);
 		this.#listen();
-		this.#resize = new ResizeObserver(() => this.#measure());
+		this.#resize = new ResizeObserver(() => {
+			this.#measure();
+			this.#placePlay();
+		});
 		this.#resize.observe(this.#vp);
+		this.#resize.observe(this.#stage);
+		const bridge = this.#bridge;
+		if (bridge) {
+			this.#offHost.push(
+				bridge.on("canvas.play", (d) =>
+					this.#hostPlay(typeof d?.board === "string" ? d.board : undefined),
+				),
+				bridge.on("canvas.stop", () => {
+					this.#pendingPlay = null;
+					this.stop();
+				}),
+			);
+		}
+		doc.defaultView?.addEventListener("message", this.#onBoardMessage);
 		this.#setState("loading");
 	}
 
@@ -154,6 +262,11 @@ export class CanvasViewer {
 
 	get state(): CanvasState {
 		return this.#host.getAttribute("data-state") as CanvasState;
+	}
+
+	/** The board in Play, or null. */
+	get playing(): string | null {
+		return this.#play?.path ?? null;
 	}
 
 	/** Reads canvas.json from the base and shows it. */
@@ -197,6 +310,9 @@ export class CanvasViewer {
 		this.#noteViews = [];
 		this.#notesStale = true;
 		this.#labelZoom = 0;
+		this.#firstFrames = null;
+		this.#framesDone = false;
+		this.#endPlay();
 		const nodes: HTMLElement[] = [];
 		for (const n of Object.values(this.#doc.notes ?? {})) {
 			if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || typeof n.text !== "string") continue;
@@ -222,9 +338,13 @@ export class CanvasViewer {
 			const card = el(doc, "div", "cd");
 			card.textContent = title;
 			board.append(label, card, el(doc, "div", "sh"));
-			nodes.push(board);
+			// A sibling, not a child: no button inside role=button. Tab keeps one stop for each board.
+			const play = button(doc, "▶ Play", `Play from ${title}`, () => this.play(path), "pp");
+			play.tabIndex = -1;
+			place(play, spec.x + spec.w, spec.y);
+			nodes.push(board, play);
 			this.#labels.set(path, label);
-			this.#boards.set(path, { path, spec, el: board, frame: null });
+			this.#boards.set(path, { path, spec, el: board, play, frame: null });
 		}
 		this.#surface.replaceChildren(...nodes);
 		if (this.#boards.size === 0) {
@@ -253,13 +373,47 @@ export class CanvasViewer {
 		this.#setCamera(pan(this.#camera, dx, dy));
 	}
 
-	/** Asks the host to show one board in the full window. A page with no host opens the board. */
-	open(path: string): void {
-		if (!this.#boards.has(path)) return;
-		const win = this.#host.ownerDocument.defaultView;
-		if (this.#bridge && win && win.parent !== win)
-			this.#bridge.emit("canvas.open", { board: path });
-		else win?.location.assign(this.boardURL(path).href);
+	/**
+	 * Starts Play at a board, or at the first board in order. During Play it moves to that board.
+	 * An unknown board, or a canvas that is not ready, does nothing.
+	 */
+	play(path?: string): void {
+		this.#playAt(path, false, false);
+	}
+
+	/** Ends Play. The camera stays, and the last board gets the focus. */
+	stop(): void {
+		const last = this.#play?.path;
+		if (!this.#endPlay() || last === undefined) return;
+		this.#syncFrames();
+		this.#boards.get(last)?.el.focus();
+		this.#bridge?.emit("canvas.close", undefined);
+	}
+
+	/** Moves Play to the next or the previous board. It does nothing at the ends. */
+	step(by: 1 | -1): void {
+		if (!this.#play) return;
+		const order = boardOrder(this.#doc);
+		const next = order[order.indexOf(this.#play.path) + by];
+		if (next !== undefined) this.play(next);
+	}
+
+	/** Shows the first board in a new frame, also when Play is on it. */
+	restart(): void {
+		this.#playAt(boardOrder(this.#doc)[0], false, true);
+	}
+
+	/** Resolves when each frame of the first sync after show() loaded, or at the timeout. */
+	framesLoaded(timeoutMs = 3000): Promise<void> {
+		if (this.#framesDone) return Promise.resolve();
+		return new Promise((resolve) => {
+			const done = () => {
+				clearTimeout(timer);
+				resolve();
+			};
+			const timer = setTimeout(done, timeoutMs);
+			this.#framesWaiters.push(done);
+		});
 	}
 
 	boardURL(path: string): URL {
@@ -274,6 +428,9 @@ export class CanvasViewer {
 	destroy(): void {
 		this.#clearFrameTimer();
 		this.#resize.disconnect();
+		for (const off of this.#offHost.splice(0)) off();
+		this.#host.ownerDocument.defaultView?.removeEventListener("message", this.#onBoardMessage);
+		this.#endPlay();
 		this.#root.replaceChildren();
 	}
 
@@ -283,6 +440,146 @@ export class CanvasViewer {
 		this.#status.textContent = message;
 		if (state === "error") this.#status.setAttribute("role", "alert");
 		else this.#status.removeAttribute("role");
+		if (state === "loading") return;
+		// No frames come for a canvas that did not load.
+		if (state !== "ready") {
+			this.#firstFrames = new Set();
+			this.#checkFrames();
+		}
+		const pending = this.#pendingPlay;
+		this.#pendingPlay = null;
+		if (pending) this.#playAt(pending.board, true, false);
+	}
+
+	#hostPlay(board: string | undefined): void {
+		if (this.state === "loading") this.#pendingPlay = { board };
+		else this.#playAt(board, true, false);
+	}
+
+	/**
+	 * Shows a board in Play. A board that the host asked for and that is not on the canvas sends
+	 * canvas.close, so that the host clears its address.
+	 */
+	#playAt(path: string | undefined, fromHost: boolean, fresh: boolean): void {
+		const p = path ?? boardOrder(this.#doc)[0];
+		const b = p === undefined ? undefined : this.#boards.get(p);
+		if (!b || this.state !== "ready") {
+			if (!fromHost) return;
+			if (this.#play) this.stop();
+			else this.#bridge?.emit("canvas.close", undefined);
+			return;
+		}
+		const starting = !this.#play;
+		if (this.#play?.path !== b.path || fresh) this.#showInStage(b, this.boardURL(b.path).href);
+		const order = boardOrder(this.#doc);
+		const i = order.indexOf(b.path);
+		const title = b.spec.title || b.path;
+		this.#playTitle.textContent = title;
+		this.#playTitle.title = title;
+		this.#playCount.value = `${i + 1} of ${order.length}`;
+		this.#prev.disabled = i <= 0;
+		this.#next.disabled = i >= order.length - 1;
+		if (starting) {
+			this.#layer.hidden = false;
+			this.#syncFrames();
+			this.#placePlay();
+		}
+		const active = this.#root.activeElement;
+		if (!active || !this.#layer.contains(active)) this.#layer.focus({ preventScroll: true });
+		this.#bridge?.emit("canvas.open", { board: b.path });
+	}
+
+	/** Puts a new frame with the URL in the stage, at the size of the board, and removes the old one. */
+	#showInStage(b: BoardView, src: string): void {
+		const f = this.#frame(b.spec, src);
+		f.classList.add("ld");
+		this.#stage.classList.add("ld");
+		f.addEventListener(
+			"load",
+			() => {
+				f.classList.remove("ld");
+				if (this.#play?.frame === f) this.#stage.classList.remove("ld");
+			},
+			{ once: true },
+		);
+		this.#play?.frame.remove();
+		this.#play = { path: b.path, frame: f };
+		this.#stage.append(f);
+		this.#placePlay();
+	}
+
+	/** Hides the Play layer. Returns false when Play was not on. */
+	#endPlay(): boolean {
+		if (!this.#play) return false;
+		this.#play.frame.remove();
+		this.#play = null;
+		this.#stage.classList.remove("ld");
+		this.#layer.hidden = true;
+		return true;
+	}
+
+	/** Scales and centers the frame of Play in the stage. */
+	#placePlay(): void {
+		const p = this.#play;
+		const spec = p && (this.#doc.boards[p.path] as BoardSpec | undefined);
+		if (!p || !spec) return;
+		const r = this.#stage.getBoundingClientRect();
+		if (r.width === 0 || r.height === 0) return;
+		const s = playScale(spec, { w: r.width, h: r.height }, PLAY_PAD);
+		p.frame.style.left = `${(r.width - spec.w * s) / 2}px`;
+		p.frame.style.top = `${(r.height - spec.h * s) / 2}px`;
+		p.frame.style.transform = `scale(${s})`;
+	}
+
+	#frame(spec: BoardSpec, src: string): HTMLIFrameElement {
+		const f = this.#host.ownerDocument.createElement("iframe");
+		f.setAttribute("sandbox", "allow-scripts");
+		f.setAttribute("referrerpolicy", "no-referrer");
+		f.title = spec.title || "Board";
+		f.width = String(spec.w);
+		f.height = String(spec.h);
+		// The src goes before the frame is in the document, so the load adds no history entry.
+		f.src = src;
+		return f;
+	}
+
+	/** The events that board.js in the frame of Play posts. */
+	readonly #onBoardMessage = (e: MessageEvent): void => {
+		const p = this.#play;
+		const m = e.data as { v?: unknown; type?: unknown; name?: unknown; data?: unknown } | null;
+		if (!p || e.source !== p.frame.contentWindow || m?.v !== PROTOCOL || m.type !== "event") return;
+		const data = m.data as { by?: unknown; href?: unknown } | undefined;
+		if (m.name === "canvas.close") this.stop();
+		else if (m.name === "canvas.step" && (data?.by === 1 || data?.by === -1)) this.step(data.by);
+		else if (m.name === "canvas.link" && typeof data?.href === "string") this.#link(data.href);
+	};
+
+	/** A link in a board: a board moves Play, and another file of the bundle shows in the stage. */
+	#link(href: string): void {
+		const board = boardOfUrl(this.#doc, href, this.#base);
+		if (board) {
+			this.play(board);
+			return;
+		}
+		const b = this.#play && this.#boards.get(this.#play.path);
+		let url: URL;
+		try {
+			url = new URL(href);
+		} catch {
+			return;
+		}
+		if (b && url.href.startsWith(new URL("./", this.#base).href)) this.#showInStage(b, url.href);
+	}
+
+	#checkFrames(): void {
+		if (this.#framesDone || !this.#firstFrames || this.#firstFrames.size > 0) return;
+		this.#framesDone = true;
+		for (const done of this.#framesWaiters.splice(0)) done();
+	}
+
+	#frameGone(f: HTMLIFrameElement): void {
+		this.#firstFrames?.delete(f);
+		this.#checkFrames();
 	}
 
 	#measure(): void {
@@ -325,7 +622,10 @@ export class CanvasViewer {
 		if (zoom === this.#labelZoom) return;
 		this.#labelZoom = zoom;
 		const hide = hiddenLabels(this.#doc, zoom, this.#notesStale ? undefined : this.#notes);
-		for (const [path, label] of this.#labels) label.hidden = hide.has(path);
+		for (const [path, label] of this.#labels) {
+			label.hidden = hide.has(path);
+			this.#boards.get(path)?.play.classList.toggle("hd", label.hidden);
+		}
 	}
 
 	#scheduleFrames(): void {
@@ -338,7 +638,10 @@ export class CanvasViewer {
 		this.#frameTimer = null;
 	}
 
-	/** Mounts a frame on each visible board that is wide enough, up to the limit, nearest the middle first. */
+	/**
+	 * Mounts a frame on each visible board that is wide enough, up to the limit, nearest the
+	 * middle first. During Play no board shows a frame.
+	 */
 	#syncFrames(): void {
 		this.#clearFrameTimer();
 		const c = this.#camera;
@@ -348,27 +651,43 @@ export class CanvasViewer {
 			return Math.hypot(r.x + r.w / 2 - mid.x, r.y + r.h / 2 - mid.y);
 		};
 		const live = new Set(
-			visibleBoards(this.#doc, c, this.#view)
-				.filter((p) => (this.#doc.boards[p] as BoardSpec).w * c.zoom >= this.#minFrameWidth)
-				.sort((a, b) => dist(a) - dist(b))
-				.slice(0, this.#maxFrames),
+			this.#play
+				? []
+				: visibleBoards(this.#doc, c, this.#view)
+						.filter((p) => (this.#doc.boards[p] as BoardSpec).w * c.zoom >= this.#minFrameWidth)
+						.sort((a, b) => dist(a) - dist(b))
+						.slice(0, this.#maxFrames),
 		);
+		const added = new Set<HTMLIFrameElement>();
 		for (const b of this.#boards.values()) {
 			if (live.has(b.path) && !b.frame) {
-				const f = this.#host.ownerDocument.createElement("iframe");
-				f.setAttribute("sandbox", "allow-scripts");
-				f.setAttribute("referrerpolicy", "no-referrer");
-				f.title = b.spec.title || b.path;
+				const f = this.#frame(b.spec, this.boardURL(b.path).href);
 				f.tabIndex = -1;
-				f.width = String(b.spec.w);
-				f.height = String(b.spec.h);
-				f.src = this.boardURL(b.path).href;
+				f.classList.add("ld");
+				b.el.classList.add("ld");
+				f.addEventListener(
+					"load",
+					() => {
+						f.classList.remove("ld");
+						if (b.frame === f) b.el.classList.remove("ld");
+						this.#frameGone(f);
+					},
+					{ once: true },
+				);
 				b.el.insertBefore(f, b.el.lastChild);
 				b.frame = f;
+				added.add(f);
 			} else if (!live.has(b.path) && b.frame) {
-				b.frame.remove();
+				const f = b.frame;
+				f.remove();
 				b.frame = null;
+				b.el.classList.remove("ld");
+				this.#frameGone(f);
 			}
+		}
+		if (this.#firstFrames === null && this.state === "ready") {
+			this.#firstFrames = added;
+			this.#checkFrames();
 		}
 	}
 
@@ -388,14 +707,40 @@ export class CanvasViewer {
 			"wheel",
 			(e) => {
 				e.preventDefault();
-				const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.#view.h : 1;
-				// A pinch on a trackpad sends small steps with ctrlKey.
-				const speed = e.ctrlKey ? 0.01 : 0.0015;
-				if (e.deltaY !== 0) this.zoomBy(Math.exp(-e.deltaY * unit * speed), this.#point(e));
-				if (e.deltaX !== 0 && !e.ctrlKey) this.panBy(-e.deltaX * unit, 0);
+				// A pinch in Safari sends gesture events and Ctrl wheel events. The gesture wins.
+				if (this.#gesture && (e.ctrlKey || e.metaKey)) return;
+				const a = wheelAction(e, this.#view.h);
+				if ("zoom" in a) this.zoomBy(a.zoom, this.#point(e));
+				else this.panBy(a.dx, a.dy);
 			},
 			{ passive: false },
 		);
+		vp.addEventListener("gesturestart", (e) => {
+			e.preventDefault();
+			this.#gesture = { scale: 1, at: this.#point(e as WebKitGestureEvent) };
+		});
+		vp.addEventListener("gesturechange", (e) => {
+			const g = this.#gesture;
+			const scale = (e as WebKitGestureEvent).scale;
+			if (!g || !(scale > 0)) return;
+			e.preventDefault();
+			this.zoomBy(scale / g.scale, g.at);
+			g.scale = scale;
+		});
+		vp.addEventListener("gestureend", () => {
+			this.#gesture = null;
+		});
+		// The page does not zoom during Play.
+		const layer = this.#layer;
+		layer.addEventListener(
+			"wheel",
+			(e) => {
+				if (e.ctrlKey || e.metaKey) e.preventDefault();
+			},
+			{ passive: false },
+		);
+		layer.addEventListener("gesturestart", (e) => e.preventDefault());
+		layer.addEventListener("keydown", (e) => this.#playKey(e));
 		vp.addEventListener("pointerdown", (e) => {
 			if (e.button !== 0) return;
 			this.#drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -426,7 +771,7 @@ export class CanvasViewer {
 		vp.addEventListener("pointercancel", end);
 		vp.addEventListener("dblclick", (e) => {
 			const path = this.#boardOf(e.target);
-			if (path) this.open(path);
+			if (path) this.play(path);
 		});
 		vp.addEventListener("keydown", (e) => this.#key(e));
 		vp.addEventListener("focusin", (e) => {
@@ -448,7 +793,7 @@ export class CanvasViewer {
 		const step = e.shiftKey ? KEY_PAN * 5 : KEY_PAN;
 		const path = this.#boardOf(e.target);
 		let done = true;
-		if (e.key === "Enter" && path) this.open(path);
+		if (e.key === "Enter" && path) this.play(path);
 		else if (e.key === "!" || (e.code === "Digit1" && e.shiftKey)) this.fit();
 		else if (e.key === "+" || e.key === "=") this.zoomBy(ZOOM_STEP);
 		else if (e.key === "-" || e.key === "_") this.zoomBy(1 / ZOOM_STEP);
@@ -459,6 +804,15 @@ export class CanvasViewer {
 		else done = false;
 		if (done) e.preventDefault();
 	}
+
+	/** The keys of Play. A key in the frame of a board does not come here: board.js posts it. */
+	#playKey(e: KeyboardEvent): void {
+		if (e.key === "Escape") this.stop();
+		else if (e.key === "ArrowLeft") this.step(-1);
+		else if (e.key === "ArrowRight") this.step(1);
+		else return;
+		e.preventDefault();
+	}
 }
 
 function el(doc: Document, tag: string, cls: string): HTMLElement {
@@ -467,7 +821,13 @@ function el(doc: Document, tag: string, cls: string): HTMLElement {
 	return e;
 }
 
-function button(doc: Document, text: string, label: string, fn: () => void, cls = ""): HTMLElement {
+function button(
+	doc: Document,
+	text: string,
+	label: string,
+	fn: () => void,
+	cls = "",
+): HTMLButtonElement {
 	const b = doc.createElement("button");
 	b.type = "button";
 	b.textContent = text;
@@ -490,8 +850,10 @@ if (typeof document !== "undefined" && document.documentElement.hasAttribute("da
 	const root = document.getElementById("canvas");
 	if (root) {
 		const viewer = new CanvasViewer(root, { host: window.trebi ?? null });
-		void viewer.load().then(() => {
+		void viewer.load().then(async () => {
 			if (viewer.title) document.title = viewer.title;
+			await viewer.framesLoaded();
+			window.trebi?.ready();
 		});
 	}
 }
