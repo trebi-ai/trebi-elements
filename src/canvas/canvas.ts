@@ -7,8 +7,15 @@ import {
 	type CanvasDoc,
 	centerOn,
 	fitCamera,
+	hiddenLabels,
+	LABEL_GAP,
+	LABEL_LINE,
+	LABEL_PX,
 	NOTE_PX,
+	type NoteSpec,
+	noteRect,
 	pan,
+	type Rect,
 	type Size,
 	TITLE_PX,
 	toScreen,
@@ -46,7 +53,7 @@ const STYLE = `
 .sf { position: absolute; left: 0; top: 0; transform-origin: 0 0; --inv: 1; }
 .bd { position: absolute; box-sizing: border-box; background: var(--t-panel); border: calc(1px * var(--inv)) solid var(--t-border); border-radius: calc(4px * var(--inv)); outline: none; }
 .bd:focus-visible, .bd:focus { box-shadow: 0 0 0 calc(2px * var(--inv)) var(--t-primary); }
-.lb { position: absolute; left: 0; bottom: 100%; margin-bottom: calc(6px * var(--inv)); font-size: calc(12px * var(--inv)); color: var(--t-muted-foreground); white-space: nowrap; pointer-events: none; }
+.lb { position: absolute; left: 0; bottom: 100%; max-width: 100%; margin-bottom: calc(${LABEL_GAP}px * var(--inv)); font-size: calc(${LABEL_PX}px * var(--inv)); line-height: ${LABEL_LINE}; color: var(--t-muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8%; box-sizing: border-box; text-align: center; color: var(--t-muted-foreground); font-size: calc(14px * var(--inv)); overflow: hidden; }
 .bd iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: none; border-radius: inherit; }
 .sh { position: absolute; inset: 0; z-index: 1; }
@@ -90,6 +97,14 @@ export class CanvasViewer {
 	readonly #resize: ResizeObserver;
 	#doc: CanvasDoc = { boards: {} };
 	#boards = new Map<string, BoardView>();
+	#labels = new Map<string, HTMLElement>();
+	#noteViews: { el: HTMLElement; spec: NoteSpec }[] = [];
+	/** The note areas in world pixels, read from the layout. */
+	#notes: Rect[] = [];
+	/** True until the notes are read while the viewer has a size. A hidden host has no layout. */
+	#notesStale = true;
+	/** The zoom of the last label check. 0 forces the next check. */
+	#labelZoom = 0;
 	#camera: Camera = { x: 0, y: 0, zoom: 1 };
 	#view: Size = { w: 0, h: 0 };
 	#fitted = true;
@@ -178,6 +193,10 @@ export class CanvasViewer {
 		const doc = this.#host.ownerDocument;
 		this.#clearFrameTimer();
 		this.#boards.clear();
+		this.#labels.clear();
+		this.#noteViews = [];
+		this.#notesStale = true;
+		this.#labelZoom = 0;
 		const nodes: HTMLElement[] = [];
 		for (const n of Object.values(this.#doc.notes ?? {})) {
 			if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || typeof n.text !== "string") continue;
@@ -187,6 +206,7 @@ export class CanvasViewer {
 			if (n.maxW && n.maxW > 0) note.style.maxWidth = `${n.maxW}px`;
 			if (n.kind === "title1") note.setAttribute("role", "heading");
 			nodes.push(note);
+			this.#noteViews.push({ el: note, spec: n });
 		}
 		for (const path of boardOrder(this.#doc)) {
 			const spec = this.#doc.boards[path] as BoardSpec;
@@ -203,6 +223,7 @@ export class CanvasViewer {
 			card.textContent = title;
 			board.append(label, card, el(doc, "div", "sh"));
 			nodes.push(board);
+			this.#labels.set(path, label);
 			this.#boards.set(path, { path, spec, el: board, frame: null });
 		}
 		this.#surface.replaceChildren(...nodes);
@@ -218,6 +239,8 @@ export class CanvasViewer {
 	/** Shows all boards. */
 	fit(): void {
 		this.#fitted = true;
+		// With no size, the next measure with a size fits.
+		if (this.#view.w === 0 || this.#view.h === 0) return;
 		this.#setCamera(fitCamera(boundsOf(this.#doc), this.#view, FIT_PAD), true);
 	}
 
@@ -264,6 +287,9 @@ export class CanvasViewer {
 
 	#measure(): void {
 		const r = this.#vp.getBoundingClientRect();
+		// A hidden host has no size. Keep the last view, so that the camera stays.
+		if (r.width === 0 || r.height === 0) return;
+		if (this.#notesStale && this.#boards.size > 0) this.#readNotes();
 		if (r.width === this.#view.w && r.height === this.#view.h) return;
 		this.#view = { w: r.width, h: r.height };
 		if (this.#fitted && this.#boards.size > 0) this.fit();
@@ -277,8 +303,29 @@ export class CanvasViewer {
 		this.#surface.style.setProperty("--inv", String(1 / c.zoom));
 		this.#vp.style.backgroundPosition = `${c.x}px ${c.y}px`;
 		this.#readout.value = `${Math.round(c.zoom * 100)}%`;
+		this.#placeLabels(c.zoom);
 		if (now) this.#syncFrames();
 		else this.#scheduleFrames();
+	}
+
+	/** Reads the area of each note. The scale is a transform, so offsets are world pixels. */
+	#readNotes(): void {
+		this.#notes = this.#noteViews.map(({ el, spec }) =>
+			el.offsetWidth > 0
+				? { x: spec.x, y: spec.y, w: el.offsetWidth, h: el.offsetHeight }
+				: noteRect(spec),
+		);
+		this.#notesStale = false;
+		this.#labelZoom = 0;
+		this.#placeLabels(this.#camera.zoom);
+	}
+
+	/** Hides each label that meets a note or another board. A pan keeps the zoom and costs nothing. */
+	#placeLabels(zoom: number): void {
+		if (zoom === this.#labelZoom) return;
+		this.#labelZoom = zoom;
+		const hide = hiddenLabels(this.#doc, zoom, this.#notesStale ? undefined : this.#notes);
+		for (const [path, label] of this.#labels) label.hidden = hide.has(path);
 	}
 
 	#scheduleFrames(): void {
@@ -387,6 +434,9 @@ export class CanvasViewer {
 			vp.scrollLeft = vp.scrollTop = 0;
 			const path = this.#boardOf(e.target);
 			if (!path) return;
+			// The focus can come before the ResizeObserver, for example right after a hidden host shows.
+			this.#measure();
+			if (this.#view.w === 0 || this.#view.h === 0) return;
 			const r = toScreen(this.#camera, this.#doc.boards[path] as BoardSpec);
 			const inView = r.x >= 0 && r.y >= 0 && r.x + r.w <= this.#view.w && r.y + r.h <= this.#view.h;
 			if (!inView)

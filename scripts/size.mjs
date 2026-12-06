@@ -15,6 +15,8 @@ const budgets = {
 	"doc.js": 60 * 1024,
 	// The canvas viewer imports no elements.
 	"canvas.js": 8 * 1024,
+	// Each board page of a canvas loads it.
+	"board.js": 1024,
 };
 
 const STATIC_IMPORT = /(?:^|[;}\s])(?:import|export)\s*(?:[^"'();]*?\bfrom\s*)?["']([^"']+)["']/g;

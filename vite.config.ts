@@ -28,7 +28,7 @@ const viewer: Plugin = {
 	},
 };
 
-// Four entries with stable names, and hashed chunks. The daemon serves the entries
+// Five entries with stable names, and hashed chunks. The daemon serves the entries
 // with no-cache and the chunks as immutable.
 export default defineConfig({
 	plugins: [schema, viewer, duckdbFiles()],
@@ -45,6 +45,7 @@ export default defineConfig({
 				index: "src/index.ts",
 				doc: "src/doc/doc.ts",
 				canvas: "src/canvas/canvas.ts",
+				board: "src/canvas/board.ts",
 			},
 			formats: ["es"],
 			fileName: (_format, name) => `${name}.js`,

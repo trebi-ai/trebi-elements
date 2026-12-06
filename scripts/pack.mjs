@@ -3,7 +3,8 @@
 //
 //   pnpm build && node scripts/pack.mjs [--version 1.2.3] [--out pack]
 //
-// Output: <out>/elements@1/, <out>/react@1/, trebi-elements_<version>.tar.gz and SHA256SUMS.
+// Output: <out>/elements@1/, <out>/react@1/, trebi-elements_<version>.tar.gz, SHA256SUMS, and
+// <lib>-<major>.manifest.json, a copy of each manifest.json for the release files.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -86,10 +87,11 @@ function writePack(lib, major, sources, extra = {}) {
 		}
 		files[name] = entry;
 	}
-	writeFileSync(
-		path.join(dir, "manifest.json"),
-		`${JSON.stringify({ lib, major, version, files }, null, "\t")}\n`,
-	);
+	const manifest = `${JSON.stringify({ lib, major, version, files }, null, "\t")}\n`;
+	writeFileSync(path.join(dir, "manifest.json"), manifest);
+	// A release file name with "@" can change on GitHub. Trebi Cloud reads this copy.
+	// It is not in SHA256SUMS, because vendor-elements.sh checks only the tarball.
+	writeFileSync(path.join(out, `${lib}-${major}.manifest.json`), manifest);
 	return { dir, files };
 }
 

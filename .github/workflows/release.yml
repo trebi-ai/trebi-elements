@@ -37,4 +37,6 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             "$RUNNER_TEMP/pack/trebi-elements_${version}.tar.gz" \
             "$RUNNER_TEMP/pack/SHA256SUMS" \
+            "$RUNNER_TEMP/pack/elements-1.manifest.json" \
+            "$RUNNER_TEMP/pack/react-1.manifest.json" \
             --title "$GITHUB_REF_NAME" --generate-notes

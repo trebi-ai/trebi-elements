@@ -5,8 +5,11 @@ import {
 	boundsOf,
 	type CanvasDoc,
 	fitCamera,
+	hiddenLabels,
+	labelRect,
 	MAX_ZOOM,
 	MIN_ZOOM,
+	noteRect,
 	pan,
 	toScreen,
 	visibleBoards,
@@ -79,5 +82,40 @@ describe("canvas camera", () => {
 		};
 		expect(boardOrder(doc)).toEqual(["b.html", "a.html", "c.html"]);
 		expect(boundsOf({ boards: {} })).toEqual({ x: 0, y: 0, w: 0, h: 0 });
+	});
+
+	it("labelRect sits above the board and grows as the zoom drops", () => {
+		const b = { x: 10, y: 0, w: 300, h: 200 };
+		const r = labelRect(b, 1);
+		expect(r.x).toBe(10);
+		expect(r.w).toBe(300);
+		expect(r.h).toBeCloseTo(22.8);
+		expect(r.y).toBeCloseTo(-22.8);
+		expect(labelRect(b, 0.1).h).toBeCloseTo(228);
+	});
+
+	it("hides the label of a board that meets a row title at low zoom", () => {
+		// Each row title of the sample is as wide as its row, so each label meets one.
+		const low = hiddenLabels(plan, 0.09);
+		expect(low).toContain("Main.dc.html");
+		expect(low).toContain("Bundle.dc.html");
+		expect(low.size).toBe(12);
+		expect(hiddenLabels(plan, 0.5).size).toBe(0);
+	});
+
+	it("hides a label that meets the board of the row above", () => {
+		const hidden = hiddenLabels(plan, MIN_ZOOM, []);
+		expect(hidden).toContain("Bundle.dc.html");
+		expect(hidden).not.toContain("Main.dc.html");
+		expect(hidden).not.toContain("Architecture.dc.html");
+	});
+
+	it("uses the measured note areas", () => {
+		const title = { x: 0, y: -300, w: 540, h: 138 };
+		expect(hiddenLabels(plan, 0.09, [title])).not.toContain("Architecture.dc.html");
+		expect(hiddenLabels(plan, 0.09, [title])).toContain("Main.dc.html");
+		const wide = noteRect(plan.notes?.row1 as NonNullable<CanvasDoc["notes"]>[string]);
+		expect(wide.w).toBe(3120);
+		expect(hiddenLabels(plan, 0.09, [wide])).toContain("Architecture.dc.html");
 	});
 });

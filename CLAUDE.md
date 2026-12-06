@@ -54,6 +54,8 @@ A canvas is `canvas.json` and one HTML file for each artboard. `trebi` checks th
 - Only the viewer page gets `frame-src <base>`. Each board loads in a frame with `sandbox="allow-scripts"`. A board frame shows only when the board is in view and at least 160 px wide, and at most 16 frames show at one time. Other boards show their title on a card.
 - A double-click or Enter on a board posts the page event `canvas.open` `{board}` when a host is present. With no host, the viewer opens the board itself. The host shows the board, and Back and Escape are the job of the host.
 - Keys: `+` and `-` zoom, `Shift+1` fits, the arrows pan (Shift for more), Tab goes through the boards in `order`. A focused board out of view comes to the middle.
+- A board label hides when it meets a note or another board at the current zoom. The viewer reads the note areas from the layout. A viewer with no size (a hidden host) keeps its camera and fits again when it shows.
+- `board.js` is the module of a board page. The daemon adds it to each HTML file of a canvas. An Escape that the page does not handle posts the page event `canvas.close`, and the host closes the board.
 - The viewer box uses `overflow: clip`. With `overflow: hidden`, a focus scrolls the box and the camera and the screen do not agree.
 
 ## Rules
@@ -98,6 +100,8 @@ pnpm pack:embed      # pack/elements@1, pack/react@1, tarball; run it after pnpm
 pnpm size            # the size gate; run it after a build
 scripts/check-contract.sh [<trebi checkout> | <git ref>]
 ```
+
+The release has one manifest file for each build, `<lib>-<major>.manifest.json`. Trebi Cloud accepts a runtime build only when it matches that file.
 
 `scripts/check-contract.sh` with no argument compares `contract/` with the newest `trebi` release. With a folder, it compares with that `trebi` checkout. With a git ref, it reads that ref from the repository in `TREBI_REPO` (default `../trebi`). It prints `drift:` or `extra:` for each file that differs, and a re-vendor command.
 

@@ -111,6 +111,8 @@ export type HostEventName = keyof HostEventData;
 export interface PageEventData {
 	"page.error": { message: string; stack?: string };
 	"canvas.open": { board: string };
+	/** A board page did not handle Escape. The host closes the board. */
+	"canvas.close": undefined;
 	/** A click on a comment anchor (`comment`) or on a block (`block`). */
 	"comment.focus": { comment?: string; block?: string };
 	"snapshot.result": { request: string; images: Record<string, BlockImage> };

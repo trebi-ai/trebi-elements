@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, inject, it } from "vitest";
 import plan from "../../examples/canvas/plan.json";
 import type { CanvasDoc } from "../../src/canvas/camera";
 import { CanvasViewer } from "../../src/canvas/canvas";
+import { forwardEscape } from "../../src/canvas/escape";
 import { PROTOCOL } from "../../src/runtime/protocol";
 import { installDefaults } from "../../src/runtime/theme";
 import { FakeHost } from "../helpers/host";
@@ -45,10 +46,14 @@ afterEach(() => {
 	for (const h of hosts.splice(0)) h.remove();
 });
 
-async function open(doc: CanvasDoc, host?: FakeHost, opts: { maxFrames?: number } = {}) {
+async function open(
+	doc: CanvasDoc,
+	host?: FakeHost,
+	{ hidden = false, ...opts }: { maxFrames?: number; hidden?: boolean } = {},
+) {
 	const id = await register(doc);
 	const el = document.createElement("div");
-	el.style.cssText = "width: 1000px; height: 700px;";
+	el.style.cssText = `width: 1000px; height: 700px;${hidden ? " display: none;" : ""}`;
 	document.body.append(el);
 	hosts.push(el);
 	const viewer = new CanvasViewer(el, {
@@ -75,6 +80,13 @@ const inside = (r: DOMRect, outer: DOMRect) =>
 	r.top >= outer.top - 0.5 &&
 	r.right <= outer.right + 0.5 &&
 	r.bottom <= outer.bottom + 0.5;
+
+const meets = (a: DOMRect, b: DOMRect) =>
+	a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Two frames: the frame of the ResizeObserver, then one more. */
+const frames2 = () =>
+	new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
 describe("canvas viewer", () => {
 	it("fit shows all boards and the readout", async () => {
@@ -191,6 +203,52 @@ describe("canvas viewer", () => {
 		expect(host.sent("event", "canvas.open")[0]?.data).toEqual({ board: "Plan.dc.html" });
 	});
 
+	it("hides a board label that meets a row title and shows it again on zoom in", async () => {
+		const c = await open(sample);
+		expect(c.viewer.camera.zoom).toBeLessThan(0.1);
+		const label = (p: string) => c.board(p).querySelector(".lb") as HTMLElement;
+		expect(label("Main.dc.html").hidden).toBe(true);
+		expect(label("Architecture.dc.html").hidden).toBe(false);
+		const titles = [...c.root.querySelectorAll<HTMLElement>(".nt.t1")].map((t) =>
+			t.getBoundingClientRect(),
+		);
+		for (const lb of c.root.querySelectorAll<HTMLElement>(".lb")) {
+			if (lb.hidden) continue;
+			const r = lb.getBoundingClientRect();
+			for (const t of titles) expect(meets(r, t), lb.textContent ?? "").toBe(false);
+		}
+		const r = c.board("Main.dc.html").getBoundingClientRect();
+		const v = c.vp.getBoundingClientRect();
+		c.viewer.zoomBy(8, { x: r.left - v.left, y: r.top - v.top });
+		expect(label("Main.dc.html").hidden).toBe(false);
+	});
+
+	it("keeps the camera when the host is hidden and a board gets the focus", async () => {
+		const c = await open(sample);
+		c.viewer.panBy(1, 0);
+		const before = c.viewer.camera;
+		c.el.style.display = "none";
+		await wait(100);
+		c.el.style.display = "";
+		c.board("Main.dc.html").focus();
+		expect(c.viewer.camera).toEqual(before);
+		await frames2();
+		expect(c.viewer.camera).toEqual(before);
+	});
+
+	it("ignores a zero size and fits when a hidden host shows", async () => {
+		const c = await open(sample, undefined, { hidden: true });
+		expect(c.viewer.state).toBe("ready");
+		c.el.style.display = "";
+		await frames2();
+		await until(() => c.viewer.camera.zoom > 0.05);
+		const outer = c.el.getBoundingClientRect();
+		for (const b of c.root.querySelectorAll<HTMLElement>("[data-board]"))
+			expect(inside(b.getBoundingClientRect(), outer), b.dataset.board).toBe(true);
+		const main = c.board("Main.dc.html").querySelector(".lb") as HTMLElement;
+		expect(main.hidden).toBe(true);
+	});
+
 	it("empty canvas text", async () => {
 		const c = await open({ boards: {}, notes: { n: { x: 0, y: 0, text: "Later" } } });
 		expect(c.viewer.state).toBe("empty");
@@ -264,5 +322,72 @@ describe("canvas.html in a sandbox frame", () => {
 		);
 		expect(open.data).toEqual({ board: "boards/one.html" });
 		expect(seen.some((m) => m.type === "event" && m.name === "page.error")).toBe(false);
+	});
+});
+
+// board.js in a board page: an Escape that the page does not handle closes the board in the host.
+describe("forwardEscape", () => {
+	const frames: HTMLIFrameElement[] = [];
+	const stops: (() => void)[] = [];
+
+	afterEach(() => {
+		for (const f of frames.splice(0)) f.remove();
+		for (const s of stops.splice(0)) s();
+	});
+
+	async function board(script = ""): Promise<{ frame: HTMLIFrameElement; seen: unknown[] }> {
+		const html = `<!doctype html><html><head><script type="module" src="/_t/elements@1/board.js"></script><script>${script}</script></head><body><h1>Board</h1><script type="module">parent.postMessage("loaded", "*")</script></body></html>`;
+		const id = await register({ boards: {} }, html);
+		const frame = document.createElement("iframe");
+		frame.setAttribute("sandbox", "allow-scripts");
+		frame.style.cssText = "width: 400px; height: 300px; border: 0";
+		frames.push(frame);
+		const seen: unknown[] = [];
+		let loaded = false;
+		const onMessage = (e: MessageEvent) => {
+			if (e.source !== frame.contentWindow) return;
+			if (e.data === "loaded") loaded = true;
+			else seen.push(e.data);
+		};
+		window.addEventListener("message", onMessage);
+		stops.push(() => window.removeEventListener("message", onMessage));
+		frame.src = `${origin}/a/${id}/`;
+		document.body.append(frame);
+		// Module scripts run in order, so board.js listens before "loaded" comes.
+		await until(() => loaded, 10_000);
+		await userEvent.click(frame);
+		return { frame, seen };
+	}
+
+	it("posts canvas.close on Escape", async () => {
+		const { seen } = await board();
+		await userEvent.keyboard("{Escape}");
+		await until(() => seen.length > 0, 5_000);
+		await wait(100);
+		expect(seen).toEqual([{ v: PROTOCOL, type: "event", name: "canvas.close" }]);
+	});
+
+	it("posts nothing when the page handles Escape", async () => {
+		const { seen } = await board(
+			`addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); parent.postMessage("handled", "*"); } });`,
+		);
+		await userEvent.keyboard("{Escape}");
+		await until(() => seen.includes("handled"), 5_000);
+		await wait(200);
+		expect(seen).toEqual(["handled"]);
+	});
+
+	it("does nothing in a top window", async () => {
+		const posted: unknown[] = [];
+		const top = Object.assign(new EventTarget(), {
+			setTimeout: window.setTimeout.bind(window),
+			postMessage: (m: unknown) => posted.push(m),
+		}) as unknown as Window & { parent: Window };
+		Object.defineProperty(top, "parent", { value: top });
+		const stop = forwardEscape(top);
+		stops.push(stop);
+		top.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+		await wait(50);
+		expect(posted).toEqual([]);
 	});
 });

@@ -50,6 +50,11 @@ export const MAX_ZOOM = 4;
 export const TITLE_PX = 120;
 export const NOTE_PX = 40;
 
+/** The font size, the gap below and the line height of a board label, in screen pixels. */
+export const LABEL_PX = 12;
+export const LABEL_GAP = 6;
+export const LABEL_LINE = 1.4;
+
 export const clampZoom = (z: number): number => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
 const finite = (...n: number[]) => n.every(Number.isFinite);
@@ -77,6 +82,39 @@ export function noteRect(n: NoteSpec): Rect {
 	const px = n.kind === "title1" ? TITLE_PX : NOTE_PX;
 	const w = n.maxW && n.maxW > 0 ? n.maxW : px * 12;
 	return { x: n.x, y: n.y, w, h: px * 1.4 };
+}
+
+/** The world area of the label above board b. It grows as the zoom drops. */
+export function labelRect(b: BoardSpec, zoom: number): Rect {
+	const h = (LABEL_PX * LABEL_LINE + LABEL_GAP) / zoom;
+	return { x: b.x, y: b.y - h, w: b.w, h };
+}
+
+/** True when a and b share area. Edges that only touch do not count. */
+const overlaps = (a: Rect, b: Rect): boolean =>
+	a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * The boards whose label meets a note or another board at this zoom. `notes` are the measured
+ * note areas; with no value, each note uses noteRect.
+ */
+export function hiddenLabels(doc: CanvasDoc, zoom: number, notes?: Rect[]): Set<string> {
+	const areas =
+		notes ??
+		Object.values(doc.notes ?? {})
+			.filter((n) => finite(n.x, n.y))
+			.map(noteRect);
+	const paths = boardPaths(doc);
+	const hidden = new Set<string>();
+	for (const p of paths) {
+		const r = labelRect(doc.boards[p] as BoardSpec, zoom);
+		if (
+			areas.some((a) => overlaps(r, a)) ||
+			paths.some((q) => q !== p && overlaps(r, doc.boards[q] as BoardSpec))
+		)
+			hidden.add(p);
+	}
+	return hidden;
 }
 
 export function boundsOf(doc: CanvasDoc): Rect {
