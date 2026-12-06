@@ -32,5 +32,9 @@ export class DocViewer {
 // The page doc.html has this attribute on <html>. A test that imports the class does not.
 if (typeof document !== "undefined" && document.documentElement.hasAttribute("data-trebi-doc")) {
 	const doc = document.querySelector<TMarkdown>("t-markdown");
-	if (doc && window.trebi) new DocViewer(doc, window.trebi).start();
+	const trebi = window.trebi;
+	if (doc && trebi) {
+		new DocViewer(doc, trebi).start();
+		void doc.settled().then(() => trebi.ready());
+	} else trebi?.ready();
 }

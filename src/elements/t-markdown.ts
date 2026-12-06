@@ -1,7 +1,7 @@
 import { Highlights } from "../markdown/anchor";
 import type { Piece } from "../markdown/markdown";
 import type { BlockImage, CommentRecord } from "../runtime/protocol";
-import { messageOf, TElement } from "./base";
+import { messageOf, type State, TElement } from "./base";
 import { isSnapshottable, settled } from "./snapshot";
 
 const STYLE = `
@@ -30,6 +30,7 @@ mark[part="anchor"] { background: color-mix(in oklch, var(--t-wait) 25%, transpa
 t-chart[data-block], t-kpi[data-block], t-ask[data-block] { border: 1px solid var(--t-border); border-radius: 10px; padding: 12px 14px; }
 [data-block] { scroll-margin-top: 16px; }
 [data-commented] { outline: 2px solid color-mix(in oklch, var(--t-wait) 55%, transparent); outline-offset: 2px; }
+slot[hidden], [part="state"][hidden] { display: none !important; }
 [part="block-error"] { border: 1px solid var(--t-fail); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--t-fail); }
 `;
 
@@ -40,6 +41,9 @@ t-chart[data-block], t-kpi[data-block], t-ask[data-block] { border: 1px solid va
  *
  * With the comments capability, an open comment shows on its quote or its block. A click on a
  * comment, or on a block, sends the event comment.focus to the host.
+ *
+ * A child [data-prerender] (the text that the daemon renders) shows in place of the skeleton
+ * until the Markdown is drawn.
  */
 export class TMarkdown extends TElement {
 	static observedAttributes = ["src"];
@@ -49,11 +53,15 @@ export class TMarkdown extends TElement {
 	#commentsOn = false;
 	#highlights: Highlights;
 	#offChanged: (() => void) | null = null;
+	readonly #slot: HTMLSlotElement;
 
 	constructor() {
 		super(STYLE);
 		this.#highlights = new Highlights(this.content);
 		this.content.addEventListener("click", (e) => this.#click(e));
+		this.#slot = document.createElement("slot");
+		this.shadow.append(this.#slot);
+		this.#prerender(null);
 	}
 
 	get markdown(): string | null {
@@ -74,6 +82,34 @@ export class TMarkdown extends TElement {
 	set comments(list: CommentRecord[]) {
 		this.#comments = list;
 		this.#highlights.apply(list);
+	}
+
+	protected override show(state: State, message = ""): void {
+		super.show(state, message);
+		this.#prerender(state);
+	}
+
+	/** Shows the prerendered text while the element has no state yet or loads. */
+	#prerender(state: State | null): void {
+		const on =
+			(state === null || state === "loading") &&
+			this.querySelector(":scope > [data-prerender]") !== null;
+		this.#slot.hidden = !on;
+		this.status.hidden = on;
+	}
+
+	/**
+	 * Waits until the Markdown is drawn and each block leaves the loading state. It resolves at
+	 * the timeout too.
+	 */
+	async settled(timeoutMs = 10_000): Promise<void> {
+		const end = Date.now() + timeoutMs;
+		await settled(this, timeoutMs);
+		// t-dataset and t-query have no state.
+		const blocks = [...this.content.querySelectorAll("[data-block]")].filter(
+			(el) => el.localName !== "t-dataset" && el.localName !== "t-query",
+		);
+		await Promise.all(blocks.map((el) => settled(el, Math.max(0, end - Date.now()))));
 	}
 
 	protected override disconnected(): void {

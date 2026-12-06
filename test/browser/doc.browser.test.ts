@@ -87,6 +87,68 @@ describe("snapshot of a doc", () => {
 	});
 });
 
+describe("prerendered text", () => {
+	it("shows prerendered text in place of the skeleton and keeps it until ready", async () => {
+		const real = window.fetch;
+		let release: (r: Response) => void = () => {};
+		window.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+			String(input).endsWith("/held.md")
+				? new Promise<Response>((r) => {
+						release = r;
+					})
+				: real(input, init)) as typeof fetch;
+		try {
+			const host = mount(
+				'<t-markdown src="held.md"><!--trebi:doc--><div data-prerender><h1>Server text</h1><div class="t-skel" style="height:120px"></div></div></t-markdown>',
+			);
+			const el = host.querySelector("t-markdown") as TMarkdown;
+			const pre = el.querySelector("[data-prerender]") as HTMLElement;
+			const slot = el.shadowRoot?.querySelector("slot") as HTMLSlotElement;
+			const status = el.shadowRoot?.querySelector("[part=state]") as HTMLElement;
+			await until(() => el.getAttribute("data-state") === "loading");
+			expect(pre.getBoundingClientRect().height).toBeGreaterThan(100);
+			expect(slot.hidden).toBe(false);
+			expect(getComputedStyle(status).display).toBe("none");
+			release(new Response("# Client text\n\nBody."));
+			await ready(el);
+			expect(slot.hidden).toBe(true);
+			expect(pre.getClientRects()).toHaveLength(0);
+			expect(el.shadowRoot?.querySelector("h1")?.textContent).toBe("Client text");
+		} finally {
+			window.fetch = real;
+		}
+	});
+
+	it("shows the skeleton when there is no prerendered text", async () => {
+		const el = mount("<t-markdown></t-markdown>").querySelector("t-markdown") as TMarkdown;
+		el.markdown = "";
+		const status = el.shadowRoot?.querySelector("[part=state]") as HTMLElement;
+		expect(status.hidden).toBe(false);
+		expect((el.shadowRoot?.querySelector("slot") as HTMLSlotElement).hidden).toBe(true);
+	});
+
+	it("settled waits for the blocks", async () => {
+		DataRegistry.install(
+			document,
+			rowsReader(
+				[
+					{ name: "stage", type: "string" },
+					{ name: "amount", type: "float64" },
+					{ name: "seats", type: "int64" },
+					{ name: "id", type: "string" },
+				],
+				[{ id: "a", stage: "won", amount: 5, seats: 2 }],
+			),
+		);
+		const el = mount("<t-markdown></t-markdown>").querySelector("t-markdown") as TMarkdown;
+		el.markdown = doc(spec);
+		await el.settled();
+		expect(el.getAttribute("data-state")).toBe("ready");
+		for (const b of el.shadowRoot?.querySelectorAll("[data-block]") ?? [])
+			expect(b.getAttribute("data-state"), b.localName).not.toBe("loading");
+	});
+});
+
 // The page doc.html, as the daemon serves it, in a sandboxed frame. The test window is the host.
 describe("doc.html in a sandbox frame", () => {
 	const origin = inject("packServer");
@@ -151,5 +213,10 @@ describe("doc.html in a sandbox frame", () => {
 			expect(image.png.startsWith(PNG_BASE64)).toBe(true);
 		}
 		expect(seen.some((m) => m.type === "event" && m.name === "page.error")).toBe(false);
+		// The page posts page.ready once, after the blocks settle.
+		await until(() => seen.some((m) => m.type === "event" && m.name === "page.ready"), 15_000);
+		const order = seen.map((m) => (m.type === "event" ? m.name : m.type));
+		expect(order.filter((n) => n === "page.ready")).toHaveLength(1);
+		expect(order.indexOf("page.ready")).toBeGreaterThan(order.indexOf("request"));
 	});
 });
