@@ -26,6 +26,7 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `src/elements/` | One file for each `t-*` element. `define.ts` registers an element once. `base.ts` has `TElement` (the shadow root, the four states, one run of `load` for each change) and `resolveSource`. The data elements are `t-dataset`, `t-query`, `t-param`, `t-table`, `t-kpi`, `t-form`, and `t-button`. `t-chart` reads the same sources. `t-markdown` shows Markdown with live blocks. `t-ask` is a prompt box for the `ask` capability. `snapshot.ts` has the `Snapshottable` interface: `t-chart` and `t-kpi` draw themselves as a PNG for an export. |
 | `src/markdown/` | `markdown.ts` (marked, the fence rules) and `sanitize.ts` load lazily, as the chunk `markdown-*.js`. `anchor.ts` (static) finds a comment quote in the rendered text and wraps it in `mark`. |
 | `src/doc/` | `doc.html` is the viewer page of a doc. `doc.ts` is its module `doc.js`: it answers the host event `snapshot` with `snapshot.result`. |
+| `src/canvas/` | `canvas.html` is the viewer page of a canvas. `canvas.ts` is its module `canvas.js` (`CanvasViewer`). `camera.ts` holds the camera math with no DOM, so the unit tests run it in node. |
 | `src/data/` | The data layer. `types.ts` has the shapes. `hyparquet.ts` is the default reader: range reads, pruning by `min`/`max` and by month, filters, and aggregates. `duckdb.ts` runs SQL for `t-query`; it loads on the first query only. `store.ts` has `DatasetStore` and `QueryStore`: one result for each distinct query, and the filters of `t-param`. `registry.ts` has one `DataRegistry` for each document. `prune.ts`, `query.ts`, `aggregate.ts`, `expr.ts`, `schema.ts`, `csv.ts`, and `errors.ts` hold the pure parts. |
 | `kits/react/` | The pack `react@1`: React pages. `src/` has one entry file for each library (`react.ts`, `recharts.ts`, ...), `src/ui/` the shadcn/ui components, `src/lib/utils.ts` the `cn` helper. `boot.ts` mounts the page. `importmap.json` maps each bare name to a file in the pack or to a pinned CDN URL. `entries.ts` lists the build entries. `theme.css` and `tailwind-config.js` map the shadcn variables to the `--t-*` tokens. `vendor/` has the Tailwind v3 browser build, as it comes from `cdn.tailwindcss.com`. |
 | `schema/` | `trebi-chart-1.schema.json`, the JSON Schema of the chart spec. The build copies it to `dist/`. |
@@ -44,6 +45,16 @@ A doc is `doc.md`: Markdown with fenced element blocks. The info string is the e
 - A quote that has Markdown marks (`*`, `_`, `` ` ``, `~`) in the source matches the rendered text with those marks removed.
 - The host asks for images with the host event `snapshot` `{request, blocks?}`. The page answers with the page event `snapshot.result` `{request, images: {<block id>: {png}}}`, where `png` is base64. A block with no image (a table) is not in the answer. The export uses its data.
 - The shapes of `comments`, `assets`, `user`, `comment.focus`, `comments.changed`, `snapshot` and `snapshot.result` are in `src/runtime/protocol.ts`. `trebi` has no fixtures for them yet. Do not add them to `contract/`.
+
+## Canvases
+
+A canvas is `canvas.json` and one HTML file for each artboard. `trebi` checks the shape on save, and `contract/CONTRACT.md` "Canvases" owns it. The viewer draws the boards on one surface that the person pans and zooms.
+
+- `canvas.html` is served at the root of the content link of a canvas, with `/_t/elements@1/` paths. It reads `canvas.json` with `fetch`. A board path resolves against the root of the link.
+- Only the viewer page gets `frame-src <base>`. Each board loads in a frame with `sandbox="allow-scripts"`. A board frame shows only when the board is in view and at least 160 px wide, and at most 16 frames show at one time. Other boards show their title on a card.
+- A double-click or Enter on a board posts the page event `canvas.open` `{board}` when a host is present. With no host, the viewer opens the board itself. The host shows the board, and Back and Escape are the job of the host.
+- Keys: `+` and `-` zoom, `Shift+1` fits, the arrows pan (Shift for more), Tab goes through the boards in `order`. A focused board out of view comes to the middle.
+- The viewer box uses `overflow: clip`. With `overflow: hidden`, a focus scrolls the box and the camera and the screen do not agree.
 
 ## Rules
 

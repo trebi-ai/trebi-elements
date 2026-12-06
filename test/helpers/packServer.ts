@@ -25,8 +25,8 @@ const types: Record<string, string> = {
 	".wasm": "application/wasm",
 };
 
-/** Mirrors artifacts.ContentCSP in trebi: the policy of a page and its files. */
-export function contentCSP(origin: string, id: string): string {
+/** Mirrors artifacts.ContentCSP in trebi: the policy of a page and its files. The canvas viewer page gets frames. */
+export function contentCSP(origin: string, id: string, frames = false): string {
 	const base = `${origin}/a/${id}/`;
 	const runtime = `${origin}/_t/`;
 	const cdn =
@@ -43,7 +43,7 @@ export function contentCSP(origin: string, id: string): string {
 		`connect-src ${base} ${runtime}`,
 		"form-action 'none'",
 		"base-uri 'none'",
-		"frame-src 'none'",
+		`frame-src ${frames ? base : "'none'"}`,
 	].join("; ");
 }
 
@@ -118,6 +118,10 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		readFileSync(path.join(packDir, "react@1/importmap.json"), "utf8"),
 	).imports;
 	const pages = new Map<string, Map<string, { body: Buffer | string; type: string }>>();
+	// The pages whose index.html shows the files of the page in frames, as the canvas viewer does.
+	const framed = new Set<string>();
+	// The page files that a browser asked for, for each page id.
+	const pageLog: { id: string; path: string }[] = [];
 	let origin = "";
 
 	const log: DataRequest[] = [];
@@ -209,11 +213,13 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	};
 
 	const servePage = (res: ServerResponse, id: string, name: string) => {
-		const file = pages.get(id)?.get(name === "" ? "index.html" : name);
+		const rel = name === "" ? "index.html" : decodeURIComponent(name);
+		pageLog.push({ id, path: rel });
+		const file = pages.get(id)?.get(rel);
 		if (!file) return send(res, 404, "not found");
 		send(res, 200, file.body, {
 			"Content-Type": file.type,
-			"Content-Security-Policy": contentCSP(origin, id),
+			"Content-Security-Policy": contentCSP(origin, id, framed.has(id) && rel === "index.html"),
 			"X-Content-Type-Options": "nosniff",
 			"Cache-Control": "no-store",
 		});
@@ -232,7 +238,9 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 					body,
 					html,
 					files: extra,
+					frames,
 				} = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+				if (frames) framed.add(id);
 				const files = new Map<string, { body: Buffer | string; type: string }>();
 				// A page with its own HTML is a plain page, with no compile step.
 				if (html !== undefined) {
@@ -285,6 +293,15 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 			return send(res, 200, JSON.stringify(log.filter((l) => l.id === logId)), {
 				"Content-Type": "application/json",
 			});
+		if (url.pathname === "/__pagelog")
+			return send(
+				res,
+				200,
+				JSON.stringify(pageLog.filter((l) => l.id === logId).map((l) => l.path)),
+				{
+					"Content-Type": "application/json",
+				},
+			);
 		if (url.pathname === "/__log/reset") {
 			for (let i = log.length - 1; i >= 0; i--) if (log[i]?.id === logId) log.splice(i, 1);
 			return send(res, 200, "ok");

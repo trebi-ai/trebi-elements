@@ -13,6 +13,8 @@ const budgets = {
 	"index.js": 60 * 1024,
 	// The doc viewer imports the elements, so its figure holds them too.
 	"doc.js": 60 * 1024,
+	// The canvas viewer imports no elements.
+	"canvas.js": 8 * 1024,
 };
 
 const STATIC_IMPORT = /(?:^|[;}\s])(?:import|export)\s*(?:[^"'();]*?\bfrom\s*)?["']([^"']+)["']/g;

@@ -14,19 +14,21 @@ const schema: Plugin = {
 	},
 };
 
-// The doc viewer page is a static file. The daemon serves it as the entry of a doc.
+// The viewer pages of a doc and of a canvas are static files. The daemon serves each one at
+// the root of the content link of its type.
 const viewer: Plugin = {
-	name: "trebi-doc-viewer",
+	name: "trebi-viewers",
 	generateBundle() {
-		this.emitFile({
-			type: "asset",
-			fileName: "doc.html",
-			source: readFileSync("src/doc/doc.html"),
-		});
+		for (const [fileName, src] of [
+			["doc.html", "src/doc/doc.html"],
+			["canvas.html", "src/canvas/canvas.html"],
+		] as const) {
+			this.emitFile({ type: "asset", fileName, source: readFileSync(src) });
+		}
 	},
 };
 
-// Three entries with stable names, and hashed chunks. The daemon serves the entries
+// Four entries with stable names, and hashed chunks. The daemon serves the entries
 // with no-cache and the chunks as immutable.
 export default defineConfig({
 	plugins: [schema, viewer, duckdbFiles()],
@@ -38,7 +40,12 @@ export default defineConfig({
 		emptyOutDir: true,
 		sourcemap: false,
 		lib: {
-			entry: { trebi: "src/runtime/trebi.ts", index: "src/index.ts", doc: "src/doc/doc.ts" },
+			entry: {
+				trebi: "src/runtime/trebi.ts",
+				index: "src/index.ts",
+				doc: "src/doc/doc.ts",
+				canvas: "src/canvas/canvas.ts",
+			},
 			formats: ["es"],
 			fileName: (_format, name) => `${name}.js`,
 		},
