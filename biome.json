@@ -7,7 +7,15 @@
 	},
 	"files": {
 		"ignoreUnknown": true,
-		"includes": ["**", "!**/node_modules", "!**/dist", "!contract", "!**/snapshots", "!**/*.md"]
+		"includes": [
+			"**",
+			"!**/node_modules",
+			"!**/dist",
+			"!contract",
+			"!kits/react/vendor",
+			"!**/snapshots",
+			"!**/*.md"
+		]
 	},
 	"formatter": {
 		"enabled": true,

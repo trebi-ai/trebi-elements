@@ -1,0 +1,41 @@
+import React from "react";
+
+// React is CommonJS, so the names are listed. The list is the public API of React 18.
+export const {
+	Children,
+	Component,
+	Fragment,
+	Profiler,
+	PureComponent,
+	StrictMode,
+	Suspense,
+	act,
+	cloneElement,
+	createContext,
+	createElement,
+	createFactory,
+	createRef,
+	forwardRef,
+	isValidElement,
+	lazy,
+	memo,
+	startTransition,
+	useCallback,
+	useContext,
+	useDebugValue,
+	useDeferredValue,
+	useEffect,
+	useId,
+	useImperativeHandle,
+	useInsertionEffect,
+	useLayoutEffect,
+	useMemo,
+	useReducer,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	useTransition,
+	version,
+} = React;
+
+export default React;

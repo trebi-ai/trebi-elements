@@ -10,3 +10,5 @@ SHA256SUMS
 __screenshots__/
 test-results/
 vendor/
+dist-react/
+pack/

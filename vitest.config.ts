@@ -20,6 +20,7 @@ export default defineConfig({
 				test: {
 					name: "browser",
 					include: ["test/browser/**/*.browser.test.ts"],
+					globalSetup: ["test/browser/globalSetup.ts"],
 					browser: {
 						enabled: true,
 						provider: "playwright",

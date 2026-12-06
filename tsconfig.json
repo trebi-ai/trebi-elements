@@ -15,7 +15,16 @@
 		"noUnusedParameters": true,
 		"noFallthroughCasesInSwitch": true,
 		"noUncheckedIndexedAccess": true,
-		"forceConsistentCasingInFileNames": true
+		"forceConsistentCasingInFileNames": true,
+		"jsx": "react-jsx"
 	},
-	"include": ["src", "test", "scripts", "vite.config.ts", "vitest.config.ts"]
+	"include": [
+		"src",
+		"test",
+		"scripts",
+		"kits",
+		"vite.config.ts",
+		"vite.react.config.ts",
+		"vitest.config.ts"
+	]
 }
