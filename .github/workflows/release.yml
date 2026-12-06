@@ -1,0 +1,40 @@
+name: release
+
+# A maintainer pushes a tag vX.Y.Z. CI does not make the tag.
+# The release holds the pack that trebi vendors with scripts/vendor-elements.sh.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pnpm install --frozen-lockfile
+      # The browser tests run in check.yml, on macOS.
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm size
+      - name: Pack
+        run: node scripts/pack.mjs --version "${GITHUB_REF_NAME#v}" --out "$RUNNER_TEMP/pack"
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/pack/trebi-elements_${version}.tar.gz" \
+            "$RUNNER_TEMP/pack/SHA256SUMS" \
+            --title "$GITHUB_REF_NAME" --generate-notes
