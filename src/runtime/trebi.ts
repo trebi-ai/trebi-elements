@@ -37,6 +37,8 @@ export interface Trebi {
 	on<N extends HostEventName>(name: N, fn: (data: HostEventData[N]) => void): () => void;
 	/** Tells the host about the page. A page with no host does nothing. */
 	emit<N extends PageEventName>(name: N, data: PageEventData[N]): void;
+	/** Tells the host that the page drew its first view. It posts page.ready once. A page with no host does nothing. */
+	ready(): void;
 }
 
 export interface TrebiOptions {
@@ -51,6 +53,7 @@ export class TrebiRuntime implements Trebi {
 	readonly #bridge: Bridge;
 	readonly #caps = new Map<CapabilityName, Capabilities[CapabilityName]>();
 	readonly #data?: DataReader;
+	#readySent = false;
 
 	constructor(bridge: Bridge, opts: TrebiOptions = {}) {
 		this.#bridge = bridge;
@@ -98,6 +101,12 @@ export class TrebiRuntime implements Trebi {
 		this.#bridge.emit(name, data);
 	}
 
+	ready(): void {
+		if (this.#readySent) return;
+		this.#readySent = true;
+		this.#bridge.emit("page.ready", undefined);
+	}
+
 	#make<N extends CapabilityName>(name: N): Capabilities[CapabilityName] {
 		const b = this.#bridge;
 		switch (name) {
@@ -134,7 +143,11 @@ const contentData: DataReader = {
 	rows: async (ds, q) => (await import("../data/registry")).DataRegistry.of().data.rows(ds, q),
 };
 
-/** Sets window.trebi once. A second load of the script keeps the first runtime. */
+/**
+ * Sets window.trebi once. A second load of the script keeps the first runtime. At the load
+ * event it posts page.ready, unless <html> has data-trebi-ready="manual": then the page calls
+ * ready() itself.
+ */
 export function install(win: Window = window, opts: TrebiOptions = {}): Trebi {
 	if (win.trebi) return win.trebi;
 	installDefaults(win.document);
@@ -143,6 +156,11 @@ export function install(win: Window = window, opts: TrebiOptions = {}): Trebi {
 	win.trebi = trebi;
 	// Start the handshake now, so the theme arrives before the first paint of most pages.
 	bridge.connect().catch(() => {});
+	const auto = () => {
+		if (win.document.documentElement.getAttribute("data-trebi-ready") !== "manual") trebi.ready();
+	};
+	if (win.document.readyState === "complete") auto();
+	else win.addEventListener("load", auto, { once: true });
 	return trebi;
 }
 

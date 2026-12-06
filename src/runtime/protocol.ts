@@ -105,14 +105,25 @@ export interface HostEventData {
 	/** Asks the page for an image of each block. `blocks` limits it to those ids. */
 	snapshot: { request: string; blocks?: string[] };
 	"comments.changed": undefined;
+	/** The canvas viewer starts Play at this board, or moves Play to it. No board: the first board. */
+	"canvas.play": { board?: string };
+	/** The canvas viewer ends Play. */
+	"canvas.stop": undefined;
 }
 export type HostEventName = keyof HostEventData;
 
 export interface PageEventData {
 	"page.error": { message: string; stack?: string };
+	/** The page drew its first view. It comes once for each load. */
+	"page.ready": undefined;
+	/** The canvas viewer shows this board in Play. */
 	"canvas.open": { board: string };
-	/** A board page did not handle Escape. The host closes the board. */
+	/** Play ended. board.js also sends it to the viewer on an Escape that the board does not handle. */
 	"canvas.close": undefined;
+	/** Only board.js sends it, to the viewer: a click on a link to an .html file of the same origin. */
+	"canvas.link": { href: string };
+	/** Only board.js sends it, to the viewer: an arrow key that the board does not handle. */
+	"canvas.step": { by: 1 | -1 };
 	/** A click on a comment anchor (`comment`) or on a block (`block`). */
 	"comment.focus": { comment?: string; block?: string };
 	"snapshot.result": { request: string; images: Record<string, BlockImage> };

@@ -40,7 +40,14 @@ describe("trebi-artifact/1 fixtures", () => {
 	it("encodes hello, cancel and the page events to the same JSON", () => {
 		expect(encodeHello("trebi.js/1")).toEqual(fixture("hello"));
 		expect(encodeCancel("c7")).toEqual(fixture("cancel"));
-		for (const name of ["page.error", "canvas.open", "canvas.close"] as const) {
+		for (const name of [
+			"page.error",
+			"page.ready",
+			"canvas.open",
+			"canvas.close",
+			"canvas.link",
+			"canvas.step",
+		] as const) {
 			const f = fixture(`event.${name}`) as { data: never };
 			expect(encodeEvent(name, f.data), name).toEqual(fixture(`event.${name}`));
 		}

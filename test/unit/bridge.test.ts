@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Bridge, BridgeError, type BridgeWindow } from "../../src/runtime/bridge";
 import { PROTOCOL, type ReadyFrame } from "../../src/runtime/protocol";
-import { TrebiRuntime } from "../../src/runtime/trebi";
+import { install, TrebiRuntime } from "../../src/runtime/trebi";
 
 class FakeHost {
 	frames: Record<string, unknown>[] = [];
@@ -267,5 +267,52 @@ describe("Trebi.use", () => {
 		expect(trebi.theme()).toBeNull();
 		win.deliver({ v: PROTOCOL, type: "event", name: "theme", data: { mode: "light" } });
 		expect(trebi.theme()).toEqual({ mode: "light" });
+	});
+});
+
+describe("page.ready", () => {
+	it("ready posts page.ready once", () => {
+		const win = new FakeWindow();
+		const trebi = new TrebiRuntime(new Bridge(win));
+		trebi.ready();
+		trebi.ready();
+		expect(win.parent.frames.filter((f) => f.name === "page.ready")).toEqual([
+			{ v: PROTOCOL, type: "event", name: "page.ready" },
+		]);
+	});
+
+	/** A window for install: a document that is still loading and a load event to fire. */
+	function loadingWindow(mode: string | null) {
+		const win = new FakeWindow();
+		const load: (() => void)[] = [];
+		const page = Object.assign(win, {
+			document: {
+				readyState: "loading",
+				getElementById: () => ({}),
+				documentElement: { getAttribute: () => mode },
+			},
+			addEventListener(type: string, fn: (e: MessageEvent) => void) {
+				if (type === "load") load.push(fn as () => void);
+				else FakeWindow.prototype.addEventListener.call(win, "message", fn);
+			},
+		});
+		return { win, page: page as unknown as Window, fire: () => load.splice(0).forEach((f) => f()) };
+	}
+
+	it("install posts page.ready at load unless data-trebi-ready is manual", () => {
+		const auto = loadingWindow(null);
+		install(auto.page);
+		const sent = () => auto.win.parent.frames.filter((f) => f.name === "page.ready");
+		expect(sent()).toHaveLength(0);
+		auto.fire();
+		expect(sent()).toHaveLength(1);
+
+		const manual = loadingWindow("manual");
+		const trebi = install(manual.page);
+		manual.fire();
+		const sentManual = () => manual.win.parent.frames.filter((f) => f.name === "page.ready");
+		expect(sentManual()).toHaveLength(0);
+		trebi.ready();
+		expect(sentManual()).toHaveLength(1);
 	});
 });
