@@ -17,7 +17,11 @@ const note = await db?.get("notes", "deal-5521");
 
 `use` returns `null` when the manifest of the page does not declare the capability. The capabilities are `data`, `connectors`, `db`, `ask`, `downloads`, `assets`, `comments`, and `user`.
 
-The page talks to its host over the bridge `trebi-artifact/1`. The frames are in `contract/CONTRACT.md`.
+The page talks to its host over the bridge `trebi-artifact/1`. The frames are in `contract/CONTRACT.md`. `trebi.js` tells the host with `page.ready` when the page is drawn: at the `load` event, or when the page calls `trebi.ready()` and its `<html>` has `data-trebi-ready="manual"`.
+
+## Canvases
+
+The canvas viewer `canvas.html` shows the boards of `canvas.json` on one surface. A wheel pans, and Ctrl or ⌘ with the wheel (or a pinch) zooms. Play shows one board at a time, in the order of the boards: use the Play button, a double-click, or Enter on a board. Escape ends Play, and the arrow keys move. The host keeps the board in its address and steers Play with the events `canvas.play` and `canvas.stop`. Each board page loads `board.js`, which sends Escape, the arrow keys and the links between boards to the viewer.
 
 ## Develop
 
