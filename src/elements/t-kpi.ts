@@ -8,6 +8,7 @@ import type { Aggregate, Row } from "../data/types";
 import type { BlockImage } from "../runtime/protocol";
 import { TElement } from "./base";
 import { type Snapshottable, settled } from "./snapshot";
+import { toneOf, toneRules } from "./tone";
 
 const STYLE = `
 :host { display: block; }
@@ -17,6 +18,7 @@ const STYLE = `
 [part="change"] { font-size: 12px; color: var(--t-muted-foreground); }
 [part="change"][data-trend="up"] { color: var(--t-ok); }
 [part="change"][data-trend="down"] { color: var(--t-fail); }
+${toneRules('[part="change"]', "color")}
 [part="spark"] { display: block; width: 100%; max-width: 160px; height: 28px; margin-top: 4px; }
 [part="spark"] polyline { fill: none; stroke: var(--t-primary); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 `;
@@ -33,15 +35,37 @@ const text = (v: number | null, format: string) =>
  * (money, pct, compact, number), label, trend ("<time column>:<unit>").
  * With trend, the value is the newest period. The element shows the change from the period
  * before and a sparkline of all periods.
+ *
+ * With no data and with element text, the text is the value (a number that the server
+ * computed). Then delta is the change line, and tone (good, warn, bad, info, neutral) sets its
+ * color. With no tone, a delta that starts with + is good and one with - is bad.
  */
 export class TKpi extends TElement implements Snapshottable {
-	static observedAttributes = ["data", "value", "format", "label", "trend"];
+	static observedAttributes = ["data", "value", "format", "label", "trend", "delta", "tone"];
+
+	#text = new MutationObserver(() => this.schedule());
 
 	constructor() {
 		super(STYLE);
 	}
 
+	protected override connected(): void {
+		this.#text.observe(this, { childList: true, characterData: true, subtree: true });
+	}
+
+	protected override disconnected(): void {
+		this.#text.disconnect();
+	}
+
 	protected async load(gen: number): Promise<void> {
+		const literal = this.textContent?.trim() ?? "";
+		if (!this.getAttribute("data") && literal) {
+			this.follow(null);
+			this.#renderLiteral(literal);
+			this.show("ready");
+			this.dispatchEvent(new Event("draw"));
+			return;
+		}
 		const source = this.sourceOf(this.getAttribute("data"));
 		const agg: Aggregate = parseAggregate(this.getAttribute("value") ?? "count()");
 		const trend = this.#trend();
@@ -137,12 +161,8 @@ export class TKpi extends TElement implements Snapshottable {
 		});
 	}
 
-	#render(
-		value: number | null,
-		series: { key: string; v: number | null }[],
-		format: string,
-		unit?: string,
-	): void {
+	/** The box with the label and the value. */
+	#box(value: string): HTMLElement {
 		const box = document.createElement("div");
 		box.setAttribute("part", "kpi");
 		const label = document.createElement("div");
@@ -151,8 +171,34 @@ export class TKpi extends TElement implements Snapshottable {
 		label.hidden = !label.textContent;
 		const big = document.createElement("div");
 		big.setAttribute("part", "value");
-		big.textContent = text(value, format);
+		big.textContent = value;
 		box.append(label, big);
+		return box;
+	}
+
+	#renderLiteral(value: string): void {
+		const box = this.#box(value);
+		const delta = this.getAttribute("delta")?.trim();
+		if (delta) {
+			const change = document.createElement("div");
+			change.setAttribute("part", "change");
+			change.textContent = delta;
+			const tone = toneOf(this.getAttribute("tone"));
+			if (tone) change.setAttribute("data-tone", tone);
+			else if (delta.startsWith("+")) change.setAttribute("data-trend", "up");
+			else if (/^[-−]/.test(delta)) change.setAttribute("data-trend", "down");
+			box.append(change);
+		}
+		this.content.replaceChildren(box);
+	}
+
+	#render(
+		value: number | null,
+		series: { key: string; v: number | null }[],
+		format: string,
+		unit?: string,
+	): void {
+		const box = this.#box(text(value, format));
 		if (series.length >= 2) {
 			const prev = series.at(-2)?.v ?? null;
 			const change = document.createElement("div");

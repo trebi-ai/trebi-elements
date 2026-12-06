@@ -101,6 +101,34 @@ describe("t-markdown", () => {
 		expect(md.shadowRoot?.textContent).toContain("After.");
 	});
 
+	it("groups adjacent t-kpi blocks in one row", async () => {
+		const kpi = (n: number) => fence(`t-kpi #k${n}`, `{"label":"K${n}","text":"${n}"}`);
+		const md = await render(`${kpi(1)}\n\n${kpi(2)}\n${kpi(3)}\n\nBetween.\n\n${kpi(4)}\n\nAfter.`);
+		const rows = md.shadowRoot?.querySelectorAll("[part=kpi-row]") ?? [];
+		expect(rows.length).toBe(1);
+		const row = rows[0] as HTMLElement;
+		expect([...row.children].map((c) => c.getAttribute("data-block"))).toEqual(["k1", "k2", "k3"]);
+		expect(getComputedStyle(row).display).toBe("grid");
+		const alone = inside(md, 't-kpi[data-block="k4"]') as HTMLElement;
+		expect(alone.parentElement?.closest("[part=kpi-row]")).toBeNull();
+		await md.settled(2000);
+		expect(inside(md, 't-kpi[data-block="k2"]')?.getAttribute("data-state")).toBe("ready");
+	});
+
+	it("draws a t-card fence", async () => {
+		const md = await render(
+			fence(
+				"t-card #c1",
+				'{"title":"Volvo XC60","tone":"good","facts":["Diesel"],"text":"A **clean** car."}',
+			),
+		);
+		const card = inside(md, 't-card[data-block="c1"]') as HTMLElement;
+		expect(card).not.toBeNull();
+		expect(card.getAttribute("facts")).toBe('["Diesel"]');
+		await ready(card);
+		expect(card.shadowRoot?.querySelector("[part=body] strong")?.textContent).toBe("clean");
+	});
+
 	it("keeps a code fence of another language and an indented block as code", async () => {
 		const md = await render(`${fence("js", "const a = 1;")}\n\n    t-chart #x`);
 		expect(md.shadowRoot?.querySelectorAll("pre code").length).toBe(2);

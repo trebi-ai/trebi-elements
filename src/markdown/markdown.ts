@@ -9,6 +9,7 @@ export const BLOCK_ELEMENTS = new Set([
 	"t-chart",
 	"t-table",
 	"t-kpi",
+	"t-card",
 	"t-form",
 	"t-button",
 	"t-ask",
@@ -45,7 +46,11 @@ export class MarkdownRenderer {
 		const pieces: Piece[] = [];
 		let run: Token[] = [];
 		const flush = () => {
-			if (run.length === 0) return;
+			// Blank lines between two fences make no piece, so that the fences stay adjacent.
+			if (run.every((t) => t.type === "space")) {
+				run = [];
+				return;
+			}
 			const html = Parser.parse(run, { gfm: true });
 			pieces.push({ kind: "html", fragment: this.#sanitizer.clean(html) });
 			run = [];

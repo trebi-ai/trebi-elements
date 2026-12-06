@@ -29,6 +29,7 @@ td { padding: 6px 8px; border-bottom: 1px solid var(--t-border-soft); }
 mark[part="anchor"] { background: color-mix(in oklch, var(--t-wait) 25%, transparent); color: inherit; border-radius: 3px; cursor: pointer; }
 t-chart[data-block], t-kpi[data-block], t-ask[data-block] { border: 1px solid var(--t-border); border-radius: 10px; padding: 12px 14px; }
 [data-block] { scroll-margin-top: 16px; }
+[part="kpi-row"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 [data-commented] { outline: 2px solid color-mix(in oklch, var(--t-wait) 55%, transparent); outline-offset: 2px; }
 slot[hidden], [part="state"][hidden] { display: none !important; }
 [part="block-error"] { border: 1px solid var(--t-fail); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--t-fail); }
@@ -145,16 +146,39 @@ export class TMarkdown extends TElement {
 		return this.querySelector('script[type="text/markdown"]')?.textContent ?? "";
 	}
 
+	/** The nodes of the pieces. Two or more adjacent t-kpi blocks share one kpi-row. */
 	#nodes(pieces: Piece[]): Node[] {
-		return pieces.map((p) => {
-			if (p.kind === "html") return p.fragment;
-			if (p.kind === "error") return this.#error(p.message);
-			const el = document.createElement(p.name);
-			for (const [k, v] of Object.entries(p.attrs)) el.setAttribute(k, v);
-			if (p.id) el.setAttribute("data-block", p.id);
-			if (p.text !== undefined) el.textContent = p.text;
-			return el;
-		});
+		const out: Node[] = [];
+		let kpis: Node[] = [];
+		const flush = () => {
+			if (kpis.length >= 2) {
+				const row = document.createElement("div");
+				row.setAttribute("part", "kpi-row");
+				row.append(...kpis);
+				out.push(row);
+			} else out.push(...kpis);
+			kpis = [];
+		};
+		for (const p of pieces) {
+			const node = this.#node(p);
+			if (p.kind === "element" && p.name === "t-kpi") kpis.push(node);
+			else {
+				flush();
+				out.push(node);
+			}
+		}
+		flush();
+		return out;
+	}
+
+	#node(p: Piece): Node {
+		if (p.kind === "html") return p.fragment;
+		if (p.kind === "error") return this.#error(p.message);
+		const el = document.createElement(p.name);
+		for (const [k, v] of Object.entries(p.attrs)) el.setAttribute(k, v);
+		if (p.id) el.setAttribute("data-block", p.id);
+		if (p.text !== undefined) el.textContent = p.text;
+		return el;
 	}
 
 	#error(message: string): HTMLElement {

@@ -7,6 +7,14 @@ import { cleanup, mount, ready, rowsReader, textOf } from "../helpers/page";
 beforeEach(() => installDefaults());
 afterEach(cleanup);
 
+/** The computed color of a token, as the browser writes it. */
+function tokenColor(token: string): string {
+	const probe = mount(`<span style="color: var(${token})"></span>`).querySelector(
+		"span",
+	) as HTMLElement;
+	return getComputedStyle(probe).color;
+}
+
 const columns = [
 	{ name: "amount", type: "float64" },
 	{ name: "closed", type: "date" },
@@ -41,6 +49,46 @@ describe("t-kpi", () => {
 		await ready(kpi);
 		expect(textOf(kpi)).toContain("1");
 		expect(kpi.shadowRoot?.querySelector("[part=change]")).toBeNull();
+	});
+
+	it("shows a literal value with delta and tone", async () => {
+		const reader = rowsReader(columns, []);
+		DataRegistry.install(document, reader);
+		const host = mount(`<t-kpi label="Cars" delta="+3" tone="good">12</t-kpi>`);
+		const kpi = host.querySelector("t-kpi") as HTMLElement & { snapshot(): Promise<unknown> };
+		await ready(kpi);
+		expect(kpi.shadowRoot?.querySelector("[part=value]")?.textContent).toBe("12");
+		expect(kpi.shadowRoot?.querySelector("[part=label]")?.textContent).toBe("Cars");
+		const change = kpi.shadowRoot?.querySelector("[part=change]") as HTMLElement;
+		expect(change.textContent).toBe("+3");
+		expect(getComputedStyle(change).color).toBe(tokenColor("--t-ok"));
+		expect(reader.reads).toHaveLength(0);
+		expect(await kpi.snapshot()).toMatchObject({ png: expect.any(String) });
+	});
+
+	it("a minus delta with no tone is bad", async () => {
+		for (const delta of ["-2", "−2"]) {
+			const host = mount(`<t-kpi label="Deals" delta="${delta}">7</t-kpi>`);
+			const kpi = host.querySelector("t-kpi") as HTMLElement;
+			await ready(kpi);
+			const change = kpi.shadowRoot?.querySelector("[part=change]") as HTMLElement;
+			expect(getComputedStyle(change).color).toBe(tokenColor("--t-fail"));
+		}
+	});
+
+	it("the tone wins over the sign of delta", async () => {
+		const host = mount(`<t-kpi delta="+5 days" tone="bad">9</t-kpi>`);
+		const kpi = host.querySelector("t-kpi") as HTMLElement;
+		await ready(kpi);
+		const change = kpi.shadowRoot?.querySelector("[part=change]") as HTMLElement;
+		expect(getComputedStyle(change).color).toBe(tokenColor("--t-fail"));
+	});
+
+	it("asks for data when there is no data and no text", async () => {
+		const host = mount(`<t-kpi label="Cars" delta="+3"></t-kpi>`);
+		const kpi = host.querySelector("t-kpi") as HTMLElement;
+		await ready(kpi, "error");
+		expect(textOf(kpi)).toContain("Set the data attribute");
 	});
 
 	it("shows the text of a read error", async () => {
