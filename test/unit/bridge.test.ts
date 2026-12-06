@@ -296,7 +296,13 @@ describe("page.ready", () => {
 				else FakeWindow.prototype.addEventListener.call(win, "message", fn);
 			},
 		});
-		return { win, page: page as unknown as Window, fire: () => load.splice(0).forEach((f) => f()) };
+		return {
+			win,
+			page: page as unknown as Window,
+			fire: () => {
+				for (const f of load.splice(0)) f();
+			},
+		};
 	}
 
 	it("install posts page.ready at load unless data-trebi-ready is manual", () => {

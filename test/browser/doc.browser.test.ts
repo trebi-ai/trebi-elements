@@ -122,9 +122,9 @@ describe("prerendered text", () => {
 	it("shows the skeleton when there is no prerendered text", async () => {
 		const el = mount("<t-markdown></t-markdown>").querySelector("t-markdown") as TMarkdown;
 		el.markdown = "";
-		const status = el.shadowRoot?.querySelector("[part=state]") as HTMLElement;
-		expect(status.hidden).toBe(false);
-		expect((el.shadowRoot?.querySelector("slot") as HTMLSlotElement).hidden).toBe(true);
+		const root = el.shadowRoot as ShadowRoot;
+		expect((root.querySelector("[part=state]") as HTMLElement).hidden).toBe(false);
+		expect((root.querySelector("slot") as HTMLSlotElement).hidden).toBe(true);
 	});
 
 	it("settled waits for the blocks", async () => {
