@@ -18,6 +18,8 @@ const schema: Plugin = {
 // with no-cache and the chunks as immutable.
 export default defineConfig({
 	plugins: [schema, duckdbFiles()],
+	// A library build keeps process.env. The page has no process, so ECharts would fail there.
+	define: { "process.env.NODE_ENV": '"production"' },
 	build: {
 		target: "es2022",
 		outDir: "dist",

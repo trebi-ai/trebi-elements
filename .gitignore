@@ -9,6 +9,6 @@ SHA256SUMS
 .vitest-attachments/
 __screenshots__/
 test-results/
-vendor/
+/vendor/
 dist-react/
 pack/
