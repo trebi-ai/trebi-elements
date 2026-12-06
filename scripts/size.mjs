@@ -36,6 +36,20 @@ const gz = (f, dir = dist) => gzipSync(readFileSync(path.join(dir, f)), { level:
 // The chunks that only a dynamic import() loads. ECharts is here. A page loads the forms that it draws.
 const LAZY_LIMIT = 320 * 1024;
 
+// The lazy chunks of the data readers. Each has its own limit. A page that reads data loads
+// hyparquet. Only a t-query with sql loads DuckDB.
+const dataChunks = {
+	"chunks/hyparquet-": 32 * 1024,
+	"chunks/duckdb-": 64 * 1024,
+};
+
+// The files that DuckDB loads from assets/. The limits are gzip sizes in bytes.
+const dataAssets = {
+	"duckdb-eh-": ["wasm", 8.6 * 1024 * 1024],
+	"duckdb-browser-eh.worker-": ["js", 200 * 1024],
+};
+const extensionLimit = 800 * 1024;
+
 let failed = false;
 const report = (name, bytes, limit, count) => {
 	const ok = bytes <= limit;
@@ -57,9 +71,43 @@ for (const [entry, limit] of Object.entries(budgets)) {
 	);
 }
 
-const lazy = readdirSync(path.join(dist, "chunks"))
+const lazyAll = readdirSync(path.join(dist, "chunks"))
 	.map((f) => `chunks/${f}`)
 	.filter((f) => f.endsWith(".js") && !eager.has(f));
+const isData = (f) => Object.keys(dataChunks).some((p) => f.startsWith(p));
+for (const [prefix, limit] of Object.entries(dataChunks)) {
+	const files = lazyAll.filter((f) => f.startsWith(prefix));
+	if (files.length === 0) {
+		console.log(`FAIL ${prefix}*: no chunk`);
+		failed = true;
+		continue;
+	}
+	report(
+		prefix.replace(/-$/, ""),
+		files.reduce((sum, f) => sum + gz(f), 0),
+		limit,
+		files.length,
+	);
+}
+const assets = readdirSync(path.join(dist, "assets"));
+for (const [prefix, [ext, limit]] of Object.entries(dataAssets)) {
+	const file = assets.find((f) => f.startsWith(prefix) && f.endsWith(`.${ext}`));
+	if (!file) {
+		console.log(`FAIL assets/${prefix}*.${ext}: missing`);
+		failed = true;
+		continue;
+	}
+	report(`assets/${prefix.replace(/-$/, "")}`, gz(`assets/${file}`), limit, 1);
+}
+const extFile = path.join("assets/duckdb-ext/v1.5.4/wasm_eh/parquet.duckdb_extension.wasm");
+if (existsSync(path.join(dist, extFile)))
+	report("assets/parquet extension", gz(extFile), extensionLimit, 1);
+else {
+	console.log(`FAIL ${extFile}: missing`);
+	failed = true;
+}
+
+const lazy = lazyAll.filter((f) => !isData(f));
 report(
 	"lazy chunks",
 	lazy.reduce((sum, f) => sum + gz(f), 0),

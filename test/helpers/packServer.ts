@@ -1,7 +1,7 @@
 // A small stand-in for the trebi daemon. It serves the packed elements and react trees at
 // /_t/<lib>@<major>/ and the pages of a test at /a/<id>/, with the headers of trebi.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
@@ -9,6 +9,9 @@ import { gunzipSync } from "node:zlib";
 import { buildSync } from "esbuild";
 
 const root = path.resolve(import.meta.dirname, "../..");
+
+/** The dataset that the server offers at /a/<id>/data/deals/. It is the fixture of trebi. */
+const datasetDir = path.join(root, "contract/dataset");
 
 interface Manifest {
 	files: Record<string, { sha256: string; encoding?: string; immutable: boolean }>;
@@ -89,6 +92,15 @@ function compile(source: string, file: string): string {
 	return result.outputFiles[0]?.text ?? "";
 }
 
+/** One request that the server got for a data file. */
+export interface DataRequest {
+	id: string;
+	method: string;
+	path: string;
+	range: string | null;
+	origin: string | null;
+}
+
 export interface PackServer {
 	origin: string;
 	close(): Promise<void>;
@@ -107,6 +119,8 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	).imports;
 	const pages = new Map<string, Map<string, { body: Buffer | string; type: string }>>();
 	let origin = "";
+
+	const log: DataRequest[] = [];
 
 	const send = (
 		res: ServerResponse,
@@ -137,6 +151,63 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		send(res, 200, body, headers);
 	};
 
+	// A dataset file, as the content link serves it: with range reads and CORS.
+	const serveData = (
+		req: IncomingMessage,
+		res: ServerResponse,
+		id: string,
+		ds: string,
+		name: string,
+	) => {
+		log.push({
+			id,
+			method: req.method ?? "GET",
+			path: `${ds}/${name}`,
+			range: (req.headers.range as string | undefined) ?? null,
+			origin: (req.headers.origin as string | undefined) ?? null,
+		});
+		const file = path.join(datasetDir, name);
+		if (
+			ds !== "deals" ||
+			!file.startsWith(datasetDir) ||
+			!existsSync(file) ||
+			!statSync(file).isFile()
+		) {
+			return send(
+				res,
+				404,
+				JSON.stringify({ error: { code: "not_found", message: `No file ${name}` } }),
+				{
+					"Content-Type": "application/json",
+				},
+			);
+		}
+		const body = readFileSync(file);
+		const headers: Record<string, string> = {
+			"Content-Type": name.endsWith(".json")
+				? "application/json"
+				: "application/vnd.apache.parquet",
+			"Accept-Ranges": "bytes",
+			"Access-Control-Expose-Headers": "Content-Range, Content-Length, Accept-Ranges, ETag",
+			"Cache-Control":
+				name === "_dataset.json" ? "no-cache" : "public, max-age=31536000, immutable",
+		};
+		const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+		if (m && (m[1] || m[2])) {
+			const start = m[1] ? Number(m[1]) : Math.max(0, body.length - Number(m[2]));
+			const end = m[1] && m[2] ? Math.min(Number(m[2]), body.length - 1) : body.length - 1;
+			if (start >= body.length || start > end) {
+				return send(res, 416, "", { "Content-Range": `bytes */${body.length}` });
+			}
+			headers["Content-Range"] = `bytes ${start}-${end}/${body.length}`;
+			// HEAD gets the length of the range too. DuckDB reads the size from it.
+			headers["Content-Length"] = String(end - start + 1);
+			return send(res, 206, req.method === "HEAD" ? "" : body.subarray(start, end + 1), headers);
+		}
+		headers["Content-Length"] = String(body.length);
+		send(res, 200, req.method === "HEAD" ? "" : body, headers);
+	};
+
 	const servePage = (res: ServerResponse, id: string, name: string) => {
 		const file = pages.get(id)?.get(name === "" ? "index.html" : name);
 		if (!file) return send(res, 404, "not found");
@@ -154,8 +225,16 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		req.on("data", (c: Buffer) => chunks.push(c));
 		req.on("end", () => {
 			try {
-				const { file, source, head, body } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+				const { file, source, head, body, html } = JSON.parse(
+					Buffer.concat(chunks).toString("utf8"),
+				);
 				const files = new Map<string, { body: Buffer | string; type: string }>();
+				// A page with its own HTML is a plain page, with no compile step.
+				if (html !== undefined) {
+					files.set("index.html", { body: html, type: types[".html"] as string });
+					pages.set(id, files);
+					return send(res, 200, "ok");
+				}
 				files.set("index.html", {
 					body: shellPage(file, imports, { head, body }),
 					type: types[".html"] as string,
@@ -173,6 +252,17 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	const server: Server = createServer((req, res) => {
 		const url = new URL(req.url ?? "/", "http://x");
 		if (req.method === "OPTIONS") {
+			// A preflight for a data file is part of the log: the content link must avoid it.
+			const d = /^\/a\/([^/]+)\/data\/([^/]+)\/(.+)$/.exec(url.pathname);
+			if (d) {
+				log.push({
+					id: d[1] as string,
+					method: "OPTIONS",
+					path: `${d[2]}/${decodeURIComponent(d[3] as string)}`,
+					range: (req.headers["access-control-request-headers"] as string | undefined) ?? null,
+					origin: (req.headers.origin as string | undefined) ?? null,
+				});
+			}
 			return send(res, 204, "", {
 				"Access-Control-Allow-Headers": "*",
 				"Access-Control-Allow-Methods": "*",
@@ -180,6 +270,25 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		}
 		let m = /^\/_t\/([^/]+)\/(.+)$/.exec(url.pathname);
 		if (m) return serveRuntime(req, res, m[1] as string, decodeURIComponent(m[2] as string));
+		// The log is per page id, so that test files in parallel do not mix their requests.
+		const logId = url.searchParams.get("id");
+		if (url.pathname === "/__log")
+			return send(res, 200, JSON.stringify(log.filter((l) => l.id === logId)), {
+				"Content-Type": "application/json",
+			});
+		if (url.pathname === "/__log/reset") {
+			for (let i = log.length - 1; i >= 0; i--) if (log[i]?.id === logId) log.splice(i, 1);
+			return send(res, 200, "ok");
+		}
+		m = /^\/a\/([^/]+)\/data\/([^/]+)\/(.+)$/.exec(url.pathname);
+		if (m)
+			return serveData(
+				req,
+				res,
+				m[1] as string,
+				m[2] as string,
+				decodeURIComponent(m[3] as string),
+			);
 		m = /^\/a\/([^/]+)\/(.*)$/.exec(url.pathname);
 		if (m) return servePage(res, m[1] as string, m[2] as string);
 		m = /^\/__pages\/([^/]+)$/.exec(url.pathname);

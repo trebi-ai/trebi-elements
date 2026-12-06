@@ -9,8 +9,10 @@ import {
 	toEChartsOption,
 	validateChartSpec,
 } from "../chart";
+import type { DataSource } from "../data/store";
 import type { Row, RowSet } from "../data/types";
 import type { DataReader } from "../runtime/capabilities";
+import { resolveSource } from "./base";
 
 type ChartInstance = Awaited<ReturnType<typeof initChart>>;
 type State = "loading" | "empty" | "error" | "offline" | "ready";
@@ -56,7 +58,7 @@ const isOffline = (err: unknown) =>
 export class TChart extends HTMLElement {
 	static observedAttributes = ["data", "spec", "option", "height", "values"];
 
-	/** Reads the rows. When unset, the chart uses the data capability of window.trebi. */
+	/** Reads the rows. When unset, the chart reads the dataset or query that the data attribute names. */
 	reader: DataReader | null = null;
 
 	readonly #frame: HTMLElement;
@@ -74,6 +76,8 @@ export class TChart extends HTMLElement {
 	#offTheme: (() => void) | null = null;
 	#scheme: MediaQueryList | null = null;
 	readonly #onScheme = () => this.#redraw();
+	#source: DataSource | null = null;
+	readonly #onSource = () => this.#schedule();
 
 	constructor() {
 		super();
@@ -115,6 +119,7 @@ export class TChart extends HTMLElement {
 		this.#theme?.disconnect();
 		this.#offTheme?.();
 		this.#scheme?.removeEventListener("change", this.#onScheme);
+		this.#follow(null);
 		this.#resize = this.#watch = this.#theme = this.#offTheme = this.#scheme = null;
 		this.#chart?.dispose();
 		this.#chart = null;
@@ -226,9 +231,17 @@ export class TChart extends HTMLElement {
 		}
 		const name = this.getAttribute("data") ?? spec.data;
 		if (!name) throw new Error("The chart has no data: set the data attribute or data in the spec");
-		const reader = this.reader ?? (await window.trebi?.use("data")) ?? null;
-		if (!reader) throw new Error("This page cannot read data");
-		return (await reader.rows(name, queryFor(spec))) as RowSet;
+		if (this.reader) return (await this.reader.rows(name, queryFor(spec))) as RowSet;
+		const source = resolveSource(this, name);
+		this.#follow(source);
+		return source.query(queryFor(spec));
+	}
+
+	#follow(source: DataSource | null): void {
+		if (source === this.#source) return;
+		this.#source?.removeEventListener("change", this.#onSource);
+		this.#source = source;
+		source?.addEventListener("change", this.#onSource);
 	}
 
 	async #draw(gen: number): Promise<void> {

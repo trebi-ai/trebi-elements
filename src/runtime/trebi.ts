@@ -20,6 +20,8 @@ export interface Trebi {
 	use<N extends CapabilityName>(name: N): Promise<Capabilities[N] | null>;
 	theme(): ThemeEvent | null;
 	onTheme(fn: (t: ThemeEvent) => void): () => void;
+	/** The host tells the page that a dataset has a new version. */
+	onDatasetChanged(fn: (e: { dataset: string; version: number }) => void): () => void;
 }
 
 export interface TrebiOptions {
@@ -69,6 +71,10 @@ export class TrebiRuntime implements Trebi {
 		return this.#bridge.on("theme", fn);
 	}
 
+	onDatasetChanged(fn: (e: { dataset: string; version: number }) => void): () => void {
+		return this.#bridge.on("dataset.changed", fn);
+	}
+
 	#make<N extends CapabilityName>(name: N): Capabilities[CapabilityName] {
 		const b = this.#bridge;
 		switch (name) {
@@ -93,12 +99,18 @@ declare global {
 	}
 }
 
+// The reader of data is a separate chunk. A page that reads no data does not load it.
+const contentData: DataReader = {
+	index: async (ds) => (await import("../data/registry")).DataRegistry.of().data.index(ds),
+	rows: async (ds, q) => (await import("../data/registry")).DataRegistry.of().data.rows(ds, q),
+};
+
 /** Sets window.trebi once. A second load of the script keeps the first runtime. */
 export function install(win: Window = window, opts: TrebiOptions = {}): Trebi {
 	if (win.trebi) return win.trebi;
 	installDefaults(win.document);
 	const bridge = new Bridge(win as unknown as ConstructorParameters<typeof Bridge>[0]);
-	const trebi = new TrebiRuntime(bridge, opts);
+	const trebi = new TrebiRuntime(bridge, { data: contentData, ...opts });
 	win.trebi = trebi;
 	// Start the handshake now, so the theme arrives before the first paint of most pages.
 	bridge.connect().catch(() => {});

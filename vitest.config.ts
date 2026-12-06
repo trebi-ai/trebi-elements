@@ -1,5 +1,6 @@
 /// <reference types="@vitest/browser/providers/playwright" />
 import { defineConfig } from "vitest/config";
+import { duckdbFiles } from "./scripts/duckdb-files";
 
 const browsers = (process.env.TREBI_BROWSERS ?? "chromium,webkit")
 	.split(",")
@@ -17,6 +18,7 @@ export default defineConfig({
 				},
 			},
 			{
+				plugins: [duckdbFiles()],
 				test: {
 					name: "browser",
 					include: ["test/browser/**/*.browser.test.ts"],

@@ -69,7 +69,11 @@ function writePack(lib, major, sources, extra = {}) {
 	for (const name of walk(dir).sort()) {
 		const file = path.join(dir, name);
 		const raw = readFileSync(file);
-		const entry = { sha256: sha256(raw), size: raw.length, immutable: name.startsWith("chunks/") };
+		const entry = {
+			sha256: sha256(raw),
+			size: raw.length,
+			immutable: name.startsWith("chunks/") || name.startsWith("assets/"),
+		};
 		if (raw.length > GZIP_OVER) {
 			const packed = gzipSync(raw, { level: 9 });
 			writeFileSync(file, packed);

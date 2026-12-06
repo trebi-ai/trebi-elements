@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
+import { duckdbFiles } from "./scripts/duckdb-files";
 
 // The build ships the chart schema, so that a page and the guide can link to it.
 const schema: Plugin = {
@@ -16,7 +17,7 @@ const schema: Plugin = {
 // Two entries with stable names, and hashed chunks. The daemon serves the entries
 // with no-cache and the chunks as immutable.
 export default defineConfig({
-	plugins: [schema],
+	plugins: [schema, duckdbFiles()],
 	build: {
 		target: "es2022",
 		outDir: "dist",
