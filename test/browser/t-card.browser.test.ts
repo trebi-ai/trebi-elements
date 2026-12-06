@@ -23,14 +23,14 @@ function tokenColor(token: string): string {
 }
 
 describe("t-card", () => {
-	it("shows the title as a link, the facts and the Markdown body", async () => {
+	it("shows the heading as a link, the facts and the Markdown body", async () => {
 		const facts = JSON.stringify([
 			"Diesel",
 			{ label: "Price", value: "$24,900" },
 			{ label: "Km", value: 41000 },
 		]);
 		const el = await card(
-			`<t-card title="Volvo XC60" href="https://example.com/cars/1" subtitle="2021, Stockholm" badge="New" tag="SUV" facts='${facts}'>
+			`<t-card heading="Volvo XC60" href="https://example.com/cars/1" subtitle="2021, Stockholm" badge="New" tag="SUV" facts='${facts}'>
 				Seen **twice** this week.
 
 				- One owner
@@ -59,6 +59,12 @@ describe("t-card", () => {
 		expect(inside(el, "[part=body] pre")).toBeNull();
 	});
 
+	it("shows heading and ignores title", async () => {
+		const el = await card(`<t-card title="Old" heading="New"></t-card>`);
+		expect(inside(el, "[part=heading]")?.textContent).toBe("New");
+		expect(textOf(el)).not.toContain("Old");
+	});
+
 	it("drops a javascript: href and a non-https image", async () => {
 		for (const image of [
 			"http://example.com/a.png",
@@ -68,7 +74,7 @@ describe("t-card", () => {
 			"data:image/png;base64,iVBORw0KGgo=",
 		]) {
 			const el = await card(
-				`<t-card title="X" href="javascript:alert(1)" image="${image}"></t-card>`,
+				`<t-card heading="X" href="javascript:alert(1)" image="${image}"></t-card>`,
 			);
 			expect(inside(el, "a")).toBeNull();
 			expect(inside(el, "img")).toBeNull();
@@ -78,18 +84,18 @@ describe("t-card", () => {
 
 	it("shows an https image and a relative image, and ignores image-source", async () => {
 		const https = await card(
-			`<t-card title="A" image="https://example.com/a.png" image-source="https://example.com/b.png"></t-card>`,
+			`<t-card heading="A" image="https://example.com/a.png" image-source="https://example.com/b.png"></t-card>`,
 		);
 		expect(inside(https, "img")?.getAttribute("src")).toBe("https://example.com/a.png");
 		const rel = await card(
-			`<t-card title="B" image="assets/car-1.jpg" image-source="https://example.com/c.jpg"></t-card>`,
+			`<t-card heading="B" image="assets/car-1.jpg" image-source="https://example.com/c.jpg"></t-card>`,
 		);
 		expect(inside(rel, "img")?.getAttribute("src")).toBe("assets/car-1.jpg");
 	});
 
 	it("shows the error state for bad facts", async () => {
 		for (const facts of ["{not json", '{"a":1}', '[{"label":"x"}]', "[true]"]) {
-			const el = mount(`<t-card title="X" facts='${facts}'></t-card>`).querySelector(
+			const el = mount(`<t-card heading="X" facts='${facts}'></t-card>`).querySelector(
 				"t-card",
 			) as HTMLElement;
 			await ready(el, "error");
@@ -98,26 +104,26 @@ describe("t-card", () => {
 	});
 
 	it("colors the border from tone", async () => {
-		const bad = await card(`<t-card title="X" tone="bad" badge="Late"></t-card>`);
+		const bad = await card(`<t-card heading="X" tone="bad" badge="Late"></t-card>`);
 		const box = inside(bad, "[part=card]") as HTMLElement;
 		expect(getComputedStyle(box).borderLeftColor).toBe(tokenColor("--t-fail"));
 		expect(getComputedStyle(inside(bad, "[part=badge]") as HTMLElement).color).toBe(
 			tokenColor("--t-fail"),
 		);
-		const odd = await card(`<t-card title="Y" tone="purple"></t-card>`);
+		const odd = await card(`<t-card heading="Y" tone="purple"></t-card>`);
 		expect(inside(odd, "[part=card]")?.getAttribute("data-tone")).toBe("neutral");
 	});
 
 	it("drops a t-* fence in the body and keeps other code", async () => {
 		const el = await card(
-			`<t-card title="X">Text.\n\n\`\`\`t-kpi\n{"text":"1"}\n\`\`\`\n\n\`\`\`js\nconst a = 1;\n\`\`\`</t-card>`,
+			`<t-card heading="X">Text.\n\n\`\`\`t-kpi\n{"text":"1"}\n\`\`\`\n\n\`\`\`js\nconst a = 1;\n\`\`\`</t-card>`,
 		);
 		expect(inside(el, "t-kpi")).toBeNull();
 		expect(inside(el, "[part=body] pre code")?.textContent).toContain("const a = 1;");
 	});
 
 	it("draws again when the text changes", async () => {
-		const el = await card(`<t-card title="X">First</t-card>`);
+		const el = await card(`<t-card heading="X">First</t-card>`);
 		el.textContent = "Second";
 		await expect.poll(() => inside(el, "[part=body]")?.textContent).toContain("Second");
 	});

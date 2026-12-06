@@ -119,7 +119,7 @@ describe("t-markdown", () => {
 		const md = await render(
 			fence(
 				"t-card #c1",
-				'{"title":"Volvo XC60","tone":"good","facts":["Diesel"],"text":"A **clean** car."}',
+				'{"heading":"Volvo XC60","tone":"good","facts":["Diesel"],"text":"A **clean** car."}',
 			),
 		);
 		const card = inside(md, 't-card[data-block="c1"]') as HTMLElement;
@@ -127,6 +127,7 @@ describe("t-markdown", () => {
 		expect(card.getAttribute("facts")).toBe('["Diesel"]');
 		await ready(card);
 		expect(card.shadowRoot?.querySelector("[part=body] strong")?.textContent).toBe("clean");
+		expect(card.shadowRoot?.querySelector("[part=heading]")?.textContent).toBe("Volvo XC60");
 	});
 
 	it("keeps a code fence of another language and an indented block as code", async () => {

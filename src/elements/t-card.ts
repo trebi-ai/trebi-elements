@@ -8,9 +8,9 @@ ${toneRules('[part="card"]', "--tone")}
 [part="image"] { flex: none; width: 120px; height: 90px; object-fit: cover; border-radius: 6px; background: var(--t-muted); }
 [part="main"] { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 [part="head"] { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-[part="title"] { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.35; }
-[part="title"] a { color: inherit; text-decoration: none; }
-[part="title"] a:hover { color: var(--t-primary); text-decoration: underline; }
+[part="heading"] { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.35; }
+[part="heading"] a { color: inherit; text-decoration: none; }
+[part="heading"] a:hover { color: var(--t-primary); text-decoration: underline; }
 [part="badge"], [part="tag"] { flex: none; font-size: 11px; font-weight: 500; line-height: 18px; padding: 0 8px; border-radius: 999px; white-space: nowrap; }
 [part="badge"] { color: var(--tone); background: color-mix(in oklch, var(--tone) 16%, transparent); }
 [part="tag"] { color: var(--t-muted-foreground); background: var(--t-muted); }
@@ -102,14 +102,14 @@ function dedent(text: string): string {
 }
 
 /**
- * One item of a list: a car, a deal, a repository. Attributes: title, href (http or https),
+ * One item of a list: a car, a deal, a repository. Attributes: heading, href (http or https),
  * subtitle, badge, tag, tone (good, warn, bad, info, neutral), facts (a JSON array of text or
  * {label, value}), image (an https URL or a relative path). The element text is a Markdown body.
  * The viewer ignores image-source: it keeps the original URL of a copied image for mail.
  */
 export class TCard extends TElement {
 	static observedAttributes = [
-		"title",
+		"heading",
 		"href",
 		"badge",
 		"tone",
@@ -173,17 +173,17 @@ export class TCard extends TElement {
 
 		const main = part("div", "main");
 		const head = part("div", "head");
-		const title = part("div", "title");
+		const heading = part("div", "heading");
 		const href = safeHref(this.getAttribute("href"));
 		if (href) {
 			const a = document.createElement("a");
 			a.href = href;
 			a.target = "_blank";
 			a.rel = "noopener noreferrer";
-			a.textContent = attr("title") || href;
-			title.append(a);
-		} else title.textContent = attr("title");
-		head.append(title);
+			a.textContent = attr("heading") || href;
+			heading.append(a);
+		} else heading.textContent = attr("heading");
+		head.append(heading);
 		if (attr("tag")) head.append(part("span", "tag", attr("tag")));
 		if (attr("badge")) head.append(part("span", "badge", attr("badge")));
 		main.append(head);
