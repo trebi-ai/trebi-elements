@@ -1,0 +1,111 @@
+/* Defaults for a page with no host. Values equal the trebi-ui tokens, as --t-*. */
+/* Dark is the default. Light under [data-theme=light] and prefers-color-scheme: light. */
+
+:root {
+	--t-radius: 8px;
+	--t-font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+	--t-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+:root,
+:root[data-theme="dark"] {
+	color-scheme: dark;
+
+	--t-background: oklch(0.158 0.007 258.4);
+	--t-foreground: oklch(0.944 0.01 252.8);
+	--t-panel: oklch(0.19 0.009 255.6);
+	--t-muted: oklch(0.216 0.013 258.4);
+	--t-muted-foreground: oklch(0.668 0.026 254);
+	--t-text-faint: oklch(0.61 0.024 255);
+	--t-accent: oklch(0.246 0.015 256.8);
+	--t-accent-soft: oklch(0.67 0.174 270.6 / 0.2);
+	--t-primary: oklch(0.67 0.174 270.6);
+	--t-primary-foreground: oklch(0.158 0.007 258.4);
+	--t-border: oklch(0.237 0.015 256.8);
+	--t-border-strong: oklch(0.282 0.019 254.8);
+	--t-border-soft: oklch(0.198 0.012 256.8);
+	--t-run: oklch(0.72 0.15 235);
+	--t-ok: oklch(0.779 0.165 157.3);
+	--t-wait: oklch(0.785 0.146 73.8);
+	--t-fail: oklch(0.663 0.193 22.3);
+	--t-idle: oklch(0.459 0.025 252.7);
+	--t-overlay-shadow: 0 8px 24px oklch(0 0 0 / 0.502);
+
+	--t-chart-1: oklch(0.7 0.17 270);
+	--t-chart-2: oklch(0.8 0.15 160);
+	--t-chart-3: oklch(0.72 0.15 235);
+	--t-chart-4: oklch(0.82 0.14 75);
+	--t-chart-5: oklch(0.68 0.19 22);
+	--t-chart-6: oklch(0.8 0.1 210);
+	--t-chart-7: oklch(0.7 0.17 320);
+	--t-chart-8: oklch(0.82 0.12 120);
+}
+
+/* The two light blocks must stay identical. theme.test.ts enforces this. */
+:root[data-theme="light"] {
+	color-scheme: light;
+
+	--t-background: oklch(0.979 0.003 264.5);
+	--t-foreground: oklch(0.206 0.019 252.1);
+	--t-panel: oklch(1 0 89.9);
+	--t-muted: oklch(0.963 0.005 258.3);
+	--t-muted-foreground: oklch(0.505 0.027 252.4);
+	--t-text-faint: oklch(0.54 0.023 252.6);
+	--t-accent: oklch(0.933 0.007 260.7);
+	--t-accent-soft: oklch(0.526 0.199 268 / 0.133);
+	--t-primary: oklch(0.526 0.199 268);
+	--t-primary-foreground: oklch(1 0 89.9);
+	--t-border: oklch(0.941 0.008 253.9);
+	--t-border-strong: oklch(0.911 0.011 256.7);
+	--t-border-soft: oklch(0.955 0.006 256);
+	--t-run: oklch(0.6 0.16 240);
+	--t-ok: oklch(0.622 0.133 162.3);
+	--t-wait: oklch(0.605 0.135 65.7);
+	--t-fail: oklch(0.589 0.197 22.3);
+	--t-idle: oklch(0.717 0.021 250.5);
+	--t-overlay-shadow: 0 8px 24px oklch(0.208 0.04 265.8 / 0.122);
+
+	--t-chart-1: oklch(0.52 0.2 268);
+	--t-chart-2: oklch(0.65 0.14 160);
+	--t-chart-3: oklch(0.55 0.16 240);
+	--t-chart-4: oklch(0.72 0.15 75);
+	--t-chart-5: oklch(0.57 0.2 22);
+	--t-chart-6: oklch(0.66 0.11 210);
+	--t-chart-7: oklch(0.55 0.19 320);
+	--t-chart-8: oklch(0.7 0.14 120);
+}
+
+@media (prefers-color-scheme: light) {
+	:root:not([data-theme="dark"]) {
+		color-scheme: light;
+
+		--t-background: oklch(0.979 0.003 264.5);
+		--t-foreground: oklch(0.206 0.019 252.1);
+		--t-panel: oklch(1 0 89.9);
+		--t-muted: oklch(0.963 0.005 258.3);
+		--t-muted-foreground: oklch(0.505 0.027 252.4);
+		--t-text-faint: oklch(0.54 0.023 252.6);
+		--t-accent: oklch(0.933 0.007 260.7);
+		--t-accent-soft: oklch(0.526 0.199 268 / 0.133);
+		--t-primary: oklch(0.526 0.199 268);
+		--t-primary-foreground: oklch(1 0 89.9);
+		--t-border: oklch(0.941 0.008 253.9);
+		--t-border-strong: oklch(0.911 0.011 256.7);
+		--t-border-soft: oklch(0.955 0.006 256);
+		--t-run: oklch(0.6 0.16 240);
+		--t-ok: oklch(0.622 0.133 162.3);
+		--t-wait: oklch(0.605 0.135 65.7);
+		--t-fail: oklch(0.589 0.197 22.3);
+		--t-idle: oklch(0.717 0.021 250.5);
+		--t-overlay-shadow: 0 8px 24px oklch(0.208 0.04 265.8 / 0.122);
+
+		--t-chart-1: oklch(0.52 0.2 268);
+		--t-chart-2: oklch(0.65 0.14 160);
+		--t-chart-3: oklch(0.55 0.16 240);
+		--t-chart-4: oklch(0.72 0.15 75);
+		--t-chart-5: oklch(0.57 0.2 22);
+		--t-chart-6: oklch(0.66 0.11 210);
+		--t-chart-7: oklch(0.55 0.19 320);
+		--t-chart-8: oklch(0.7 0.14 120);
+	}
+}

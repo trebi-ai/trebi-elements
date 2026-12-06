@@ -1,0 +1,69 @@
+name: check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm size
+
+  # The Linux runner is Ubuntu 20.04, which Playwright no longer supports.
+  # The browser tests run on macOS, in chromium and in WebKit (the engine of Trebi.app).
+  browser:
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install chromium webkit
+      - run: pnpm test:browser
+
+  # contract/ is a byte-identical copy of the trebi-artifact/1 fixtures in trebi.
+  # The source is the newest trebi release. trebi is public, so no token is needed.
+  # This job fails until the trebi release that holds the fixtures exists.
+  contract:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the newest trebi release
+        id: trebi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release list -R trebi-ai/trebi --exclude-drafts -L 1 --json tagName -q '.[0].tagName')" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: trebi-ai/trebi
+          ref: ${{ steps.trebi.outputs.tag }}
+          path: vendor/trebi
+          sparse-checkout: internal/artifacts/testdata/contract
+      - name: Compare contract/ with trebi ${{ steps.trebi.outputs.tag }}
+        env:
+          TREBI_DIR: ${{ github.workspace }}/vendor/trebi
+        run: scripts/check-contract.sh

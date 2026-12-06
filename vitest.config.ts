@@ -1,0 +1,33 @@
+/// <reference types="@vitest/browser/providers/playwright" />
+import { defineConfig } from "vitest/config";
+
+const browsers = (process.env.TREBI_BROWSERS ?? "chromium,webkit")
+	.split(",")
+	.map((name) => name.trim())
+	.filter(Boolean) as ("chromium" | "webkit")[];
+
+export default defineConfig({
+	test: {
+		projects: [
+			{
+				test: {
+					name: "unit",
+					environment: "node",
+					include: ["test/unit/**/*.test.ts"],
+				},
+			},
+			{
+				test: {
+					name: "browser",
+					include: ["test/browser/**/*.browser.test.ts"],
+					browser: {
+						enabled: true,
+						provider: "playwright",
+						headless: true,
+						instances: browsers.map((browser) => ({ browser })),
+					},
+				},
+			},
+		],
+	},
+});

@@ -1,0 +1,70 @@
+# CLAUDE.md
+
+Instructions for humans and coding agents who work in `trebi-elements`.
+
+## What this repository is
+
+`trebi-elements` is the page library of Trebi artifacts. It is public and has the MIT license. It has two parts:
+
+- The page runtime `trebi.js`. It sets `window.trebi` and speaks the bridge `trebi-artifact/1` with the host of the page.
+- The web components (`t-*` elements) in `index.js`. They read datasets, call connectors, and draw charts.
+
+A page runs in a sandboxed frame with an opaque origin. The page never reaches `/v1`. It posts frames to the host, and the host calls the daemon.
+
+Trebi embeds a release of this repository and serves it at `/_t/<lib>@<major>/…`. For example, `/_t/elements@1/index.js`. A page pins the major in its manifest (`"elements": "1"`).
+
+This repository may name Trebi. `trebi` owns the contract. This repository follows it.
+
+## Layout
+
+| Folder | What it is |
+|---|---|
+| `contract/` | The fixtures and `CONTRACT.md` of `trebi-artifact/1`. They are vendored byte-identical from `trebi/internal/artifacts/testdata/contract/`. Do not edit them here. |
+| `src/runtime/` | The bridge (`bridge.ts`), the frame types and the codec (`protocol.ts`), the capabilities (`capabilities.ts`), the theme (`theme.ts`), and the entry `trebi.ts`. |
+| `src/theme/` | `defaults.css` has the dark and light `--t-*` tokens for a page with no host. `color.ts` turns `oklch()` into `rgb()` for ECharts. |
+| `test/unit/` | Node tests. `contract.test.ts` checks the codec against `contract/`. |
+| `test/browser/` | Browser tests for chromium and WebKit. |
+| `scripts/` | `check-contract.sh` compares `contract/` with `trebi`. `size.mjs` is the size gate. |
+| `dist/` | The build output. It is not in git. |
+
+The data readers (`src/data/`), the elements (`src/elements/`), the chart adapter (`src/chart/`), the chart schema (`schema/`), and the examples (`examples/`) are added by later changes.
+
+## Rules
+
+- Do not edit `contract/`. A change starts in `trebi`: edit the fixtures there, release `trebi`, then copy them here with the command that `scripts/check-contract.sh` prints. This repository adds no field to the protocol.
+- Do not edit `schema/` without a new spec version.
+- An attribute change that breaks an existing page is a new major. Never change the meaning of an attribute in place.
+- `trebi.js` stays small. `scripts/size.mjs` holds the limits. A chunk that only a dynamic `import()` loads (chart, DuckDB) does not count.
+- The page has an opaque origin. `new Worker(url)` throws there, so a worker starts from a `blob:` URL. WASM needs `'wasm-unsafe-eval'` in the CSP.
+- ECharts cannot do color math on `oklch()`. Convert each token with `toRgb`.
+- Trebi.app uses WKWebView. Browser tests run on chromium and on WebKit.
+- A failure shows the text of the daemon error, as it is. Do not make up a new message for an error code.
+- Write all prose in ASD-STE100 Simplified Technical English. Write one paragraph per line, with no hard wraps. Keep comments short.
+- Do not put secrets in this repository. It is public.
+
+## Commands
+
+Use pnpm.
+
+```bash
+pnpm install
+pnpm lint            # biome
+pnpm typecheck       # tsc
+pnpm test            # unit tests in node
+pnpm test:browser    # chromium and WebKit; TREBI_BROWSERS=chromium to run one
+pnpm build           # dist/trebi.js, dist/index.js, dist/chunks/
+pnpm size            # the size gate; run it after a build
+scripts/check-contract.sh [<trebi checkout> | <git ref>]
+```
+
+`scripts/check-contract.sh` with no argument compares `contract/` with the newest `trebi` release. With a folder, it compares with that `trebi` checkout. With a git ref, it reads that ref from the repository in `TREBI_REPO` (default `../trebi`). It prints `drift:` or `extra:` for each file that differs, and a re-vendor command.
+
+## CI
+
+`.github/workflows/check.yml` runs on the self-hosted runners.
+
+- `check` runs lint, types, unit tests, build, and size on Linux.
+- `browser` runs the browser tests on macOS. The Linux runner is Ubuntu 20.04, which Playwright no longer supports.
+- `contract` compares `contract/` with the newest `trebi` release. It passes only when a `trebi` release holds the fixtures.
+
+A runner registers to one repository. See "CI runners" in the `CLAUDE.md` at the root of the workspace.
