@@ -1,0 +1,174 @@
+{
+  "animation": true,
+  "animationDuration": 300,
+  "animationDurationUpdate": 200,
+  "color": [
+    "rgb(1, 1, 1)",
+    "rgb(2, 2, 2)",
+    "rgb(3, 3, 3)",
+    "rgb(4, 4, 4)",
+    "rgb(5, 5, 5)",
+    "rgb(6, 6, 6)",
+    "rgb(7, 7, 7)",
+    "rgb(8, 8, 8)"
+  ],
+  "textStyle": {
+    "color": "rgb(240, 240, 240)",
+    "fontFamily": "Inter"
+  },
+  "tooltip": {
+    "confine": true,
+    "backgroundColor": "rgb(20, 20, 20)",
+    "borderColor": "rgb(60, 60, 60)",
+    "borderWidth": 1,
+    "padding": [
+      8,
+      10
+    ],
+    "textStyle": {
+      "color": "rgb(240, 240, 240)",
+      "fontFamily": "Inter",
+      "fontSize": 12
+    },
+    "trigger": "axis",
+    "axisPointer": {
+      "type": "line",
+      "shadowStyle": {
+        "color": "rgba(60, 60, 60, 0.35)"
+      },
+      "lineStyle": {
+        "color": "rgb(60, 60, 60)"
+      }
+    },
+    "formatter": "[function]"
+  },
+  "legend": {
+    "top": 0,
+    "left": 0,
+    "icon": "roundRect",
+    "itemWidth": 10,
+    "itemHeight": 10,
+    "itemGap": 16,
+    "textStyle": {
+      "color": "rgb(150, 150, 150)",
+      "fontFamily": "Inter",
+      "fontSize": 12
+    }
+  },
+  "grid": {
+    "left": 8,
+    "right": 16,
+    "top": 40,
+    "bottom": 8,
+    "outerBoundsMode": "same",
+    "outerBoundsContain": "axisLabel"
+  },
+  "xAxis": {
+    "axisLine": {
+      "lineStyle": {
+        "color": "rgb(60, 60, 60)"
+      }
+    },
+    "axisTick": {
+      "show": false
+    },
+    "type": "category",
+    "data": [
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11"
+    ],
+    "inverse": false,
+    "boundaryGap": false,
+    "splitLine": {
+      "show": false
+    },
+    "axisLabel": {
+      "color": "rgb(150, 150, 150)",
+      "fontFamily": "Inter",
+      "fontSize": 11,
+      "formatter": "[function]"
+    }
+  },
+  "yAxis": {
+    "axisLine": {
+      "lineStyle": {
+        "color": "rgb(60, 60, 60)"
+      }
+    },
+    "axisTick": {
+      "show": false
+    },
+    "type": "value",
+    "scale": false,
+    "splitLine": {
+      "show": true,
+      "lineStyle": {
+        "color": "rgb(40, 40, 40)"
+      }
+    },
+    "axisLabel": {
+      "color": "rgb(150, 150, 150)",
+      "fontFamily": "Inter",
+      "fontSize": 11,
+      "formatter": "[function]"
+    }
+  },
+  "series": [
+    {
+      "name": "New business",
+      "data": [
+        110000,
+        114500,
+        188500,
+        195500,
+        280000,
+        209500
+      ],
+      "emphasis": {
+        "focus": "series"
+      },
+      "type": "line",
+      "areaStyle": {
+        "opacity": 0.22
+      },
+      "showSymbol": false,
+      "symbol": "circle",
+      "symbolSize": 6,
+      "lineStyle": {
+        "width": 2
+      },
+      "connectNulls": false,
+      "stack": "total"
+    },
+    {
+      "name": "Renewals",
+      "data": [
+        46000,
+        18000,
+        24500,
+        142000,
+        51000,
+        66500
+      ],
+      "emphasis": {
+        "focus": "series"
+      },
+      "type": "line",
+      "areaStyle": {
+        "opacity": 0.22
+      },
+      "showSymbol": false,
+      "symbol": "circle",
+      "symbolSize": 6,
+      "lineStyle": {
+        "width": 2
+      },
+      "connectNulls": false,
+      "stack": "total"
+    }
+  ]
+}

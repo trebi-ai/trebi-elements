@@ -1,0 +1,6 @@
+{
+	"mark": "funnel",
+	"data": "deals",
+	"color": { "field": "step" },
+	"theta": { "field": "id", "aggregate": "count" }
+}

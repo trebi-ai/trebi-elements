@@ -1,0 +1,7 @@
+{
+	"mark": "heatmap",
+	"data": "deals",
+	"x": { "field": "close_date", "timeUnit": "month" },
+	"y": { "field": "owner" },
+	"color": { "field": "amount", "aggregate": "sum", "format": "money" }
+}

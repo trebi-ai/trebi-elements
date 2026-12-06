@@ -22,17 +22,24 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `contract/` | The fixtures and `CONTRACT.md` of `trebi-artifact/1`. They are vendored byte-identical from `trebi/internal/artifacts/testdata/contract/`. Do not edit them here. |
 | `src/runtime/` | The bridge (`bridge.ts`), the frame types and the codec (`protocol.ts`), the capabilities (`capabilities.ts`), the theme (`theme.ts`), and the entry `trebi.ts`. |
 | `src/theme/` | `defaults.css` has the dark and light `--t-*` tokens for a page with no host. `color.ts` turns `oklch()` into `rgb()` for ECharts. |
+| `src/chart/` | The chart spec `trebi-chart/1` (`spec.ts`, `jsonschema.ts`), the shaping of rows (`shape.ts`, `time.ts`), the ECharts adapter (`echarts.ts`), the theme and formats (`theme.ts`, `format.ts`), and the lazy loading of ECharts (`modules.ts`, `forms/`). Only `forms/` and `modules.ts` import `echarts`, so that the bundle `index.js` stays small. |
+| `src/elements/` | One file for each `t-*` element. `define.ts` registers an element once. |
+| `src/data/` | The shapes of the dataset reader (`types.ts`). The readers come later. |
+| `schema/` | `trebi-chart-1.schema.json`, the JSON Schema of the chart spec. The build copies it to `dist/`. |
+| `examples/` | `pipeline.html` is the App page. `charts/*.json` has one spec for each mark. `data/deals.json` is the sample dataset. The tests use them. |
 | `test/unit/` | Node tests. `contract.test.ts` checks the codec against `contract/`. |
 | `test/browser/` | Browser tests for chromium and WebKit. |
 | `scripts/` | `check-contract.sh` compares `contract/` with `trebi`. `size.mjs` is the size gate. |
 | `dist/` | The build output. It is not in git. |
 
-The data readers (`src/data/`), the elements (`src/elements/`), the chart adapter (`src/chart/`), the chart schema (`schema/`), and the examples (`examples/`) are added by later changes.
+The data readers and the other elements are added by later changes.
 
 ## Rules
 
 - Do not edit `contract/`. A change starts in `trebi`: edit the fixtures there, release `trebi`, then copy them here with the command that `scripts/check-contract.sh` prints. This repository adds no field to the protocol.
-- Do not edit `schema/` without a new spec version.
+- Do not edit `schema/` without a new spec version. `test/unit/spec.test.ts` checks the small validator in `src/chart/jsonschema.ts` against Ajv.
+- Do not import `echarts` outside `src/chart/forms/` and `src/chart/modules.ts`. A static import puts ECharts in `index.js`, and `pnpm size` fails.
+- The snapshots in `test/unit/snapshots/` hold the ECharts option of each example. When an adapter change is on purpose, run `pnpm test -u` and review the diff.
 - An attribute change that breaks an existing page is a new major. Never change the meaning of an attribute in place.
 - `trebi.js` stays small. `scripts/size.mjs` holds the limits. A chunk that only a dynamic `import()` loads (chart, DuckDB) does not count.
 - The page has an opaque origin. `new Worker(url)` throws there, so a worker starts from a `blob:` URL. WASM needs `'wasm-unsafe-eval'` in the CSP.
@@ -64,7 +71,7 @@ scripts/check-contract.sh [<trebi checkout> | <git ref>]
 `.github/workflows/check.yml` runs on the self-hosted runners.
 
 - `check` runs lint, types, unit tests, build, and size on Linux.
-- `browser` runs the browser tests on macOS. The Linux runner is Ubuntu 20.04, which Playwright no longer supports.
+- `browser` runs the browser tests on macOS. The chart tests save screenshots in `test/browser/__screenshots__/`, which is not in git. The Linux runner is Ubuntu 20.04, which Playwright no longer supports.
 - `contract` compares `contract/` with the newest `trebi` release. It passes only when a `trebi` release holds the fixtures.
 
 A runner registers to one repository. See "CI runners" in the `CLAUDE.md` at the root of the workspace.

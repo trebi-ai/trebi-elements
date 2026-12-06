@@ -1,0 +1,5 @@
+{
+	"mark": "histogram",
+	"data": "deals",
+	"x": { "field": "amount", "format": "money", "bin": { "maxbins": 8 } }
+}

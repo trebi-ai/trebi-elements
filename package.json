@@ -24,6 +24,8 @@
 		"@biomejs/biome": "^2.2.0",
 		"@types/node": "^22.15.0",
 		"@vitest/browser": "^3.2.0",
+		"ajv": "^8.20.0",
+		"echarts": "^6.1.0",
 		"playwright": "~1.63.0",
 		"typescript": "~5.8.3",
 		"vite": "^7.1.0",

@@ -1,0 +1,9 @@
+{
+	"mark": "bar",
+	"data": "deals",
+	"filter": { "stage": ["won", "lost"] },
+	"x": { "field": "owner" },
+	"y": { "field": "id", "aggregate": "count" },
+	"color": { "field": "stage" },
+	"stack": "normalize"
+}

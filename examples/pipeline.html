@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q4 pipeline</title>
+<script type="module" src="/_t/elements@1/trebi.js"></script>
+<script type="module" src="/_t/elements@1/index.js"></script>
+<style>
+	body { margin: 0; background: var(--t-background); color: var(--t-foreground); font: 14px/1.5 var(--t-font-sans); }
+	main { padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; max-width: 960px; }
+	h1 { margin: 0; font-size: 18px; }
+	h2 { margin: 0; font-size: 13px; font-weight: 600; }
+	section { background: var(--t-panel); border: 1px solid var(--t-border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+	.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+</style>
+</head>
+<body>
+<main>
+	<h1>Q4 pipeline</h1>
+	<section>
+		<h2>Open pipeline by owner</h2>
+		<t-chart data="deals" height="180">
+			<script type="application/json">
+			{
+				"mark": "bar",
+				"filter": { "stage": "open" },
+				"x": { "field": "amount", "aggregate": "sum", "format": "money" },
+				"y": { "field": "owner", "sort": "-x" }
+			}
+			</script>
+		</t-chart>
+	</section>
+	<section>
+		<h2>Won amount by month</h2>
+		<t-chart data="deals" height="300">
+			<script type="application/json">
+			{
+				"mark": "bar",
+				"filter": { "stage": "won" },
+				"x": { "field": "close_date", "timeUnit": "month" },
+				"y": { "field": "amount", "aggregate": "sum", "format": "money" },
+				"color": { "field": "kind" },
+				"stack": true,
+				"annotate": [{ "x": "2026-10", "text": "New pricing" }]
+			}
+			</script>
+		</t-chart>
+	</section>
+	<div class="grid">
+		<section>
+			<h2>Open pipeline by region</h2>
+			<t-chart data="deals" height="220">
+				<script type="application/json">
+				{
+					"mark": "donut",
+					"filter": { "stage": "open" },
+					"color": { "field": "region" },
+					"theta": { "field": "amount", "aggregate": "sum", "format": "money" }
+				}
+				</script>
+			</t-chart>
+		</section>
+		<section>
+			<h2>Deals by step</h2>
+			<t-chart data="deals" height="220">
+				<script type="application/json">
+				{
+					"mark": "funnel",
+					"color": { "field": "step" },
+					"theta": { "field": "id", "aggregate": "count" }
+				}
+				</script>
+			</t-chart>
+		</section>
+	</div>
+</main>
+</body>
+</html>

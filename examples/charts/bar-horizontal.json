@@ -1,0 +1,7 @@
+{
+	"mark": "bar",
+	"data": "deals",
+	"filter": { "stage": "open" },
+	"x": { "field": "amount", "aggregate": "sum", "format": "money" },
+	"y": { "field": "owner", "sort": "-x" }
+}

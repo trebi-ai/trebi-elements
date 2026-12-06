@@ -1,0 +1,9 @@
+{
+	"mark": "area",
+	"data": "deals",
+	"filter": { "stage": "won" },
+	"x": { "field": "close_date", "timeUnit": "month" },
+	"y": { "field": "amount", "aggregate": "sum", "format": "money" },
+	"color": { "field": "kind" },
+	"stack": true
+}

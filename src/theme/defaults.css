@@ -66,13 +66,13 @@
 	--t-overlay-shadow: 0 8px 24px oklch(0.208 0.04 265.8 / 0.122);
 
 	--t-chart-1: oklch(0.52 0.2 268);
-	--t-chart-2: oklch(0.65 0.14 160);
+	--t-chart-2: oklch(0.62 0.14 160);
 	--t-chart-3: oklch(0.55 0.16 240);
-	--t-chart-4: oklch(0.72 0.15 75);
+	--t-chart-4: oklch(0.64 0.14 75);
 	--t-chart-5: oklch(0.57 0.2 22);
-	--t-chart-6: oklch(0.66 0.11 210);
+	--t-chart-6: oklch(0.62 0.11 210);
 	--t-chart-7: oklch(0.55 0.19 320);
-	--t-chart-8: oklch(0.7 0.14 120);
+	--t-chart-8: oklch(0.63 0.14 120);
 }
 
 @media (prefers-color-scheme: light) {
@@ -100,12 +100,12 @@
 		--t-overlay-shadow: 0 8px 24px oklch(0.208 0.04 265.8 / 0.122);
 
 		--t-chart-1: oklch(0.52 0.2 268);
-		--t-chart-2: oklch(0.65 0.14 160);
+		--t-chart-2: oklch(0.62 0.14 160);
 		--t-chart-3: oklch(0.55 0.16 240);
-		--t-chart-4: oklch(0.72 0.15 75);
+		--t-chart-4: oklch(0.64 0.14 75);
 		--t-chart-5: oklch(0.57 0.2 22);
-		--t-chart-6: oklch(0.66 0.11 210);
+		--t-chart-6: oklch(0.62 0.11 210);
 		--t-chart-7: oklch(0.55 0.19 320);
-		--t-chart-8: oklch(0.7 0.14 120);
+		--t-chart-8: oklch(0.63 0.14 120);
 	}
 }

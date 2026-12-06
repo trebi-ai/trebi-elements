@@ -1,0 +1,86 @@
+{
+  "animation": true,
+  "animationDuration": 300,
+  "animationDurationUpdate": 200,
+  "color": [
+    "rgb(1, 1, 1)",
+    "rgb(2, 2, 2)",
+    "rgb(3, 3, 3)",
+    "rgb(4, 4, 4)",
+    "rgb(5, 5, 5)",
+    "rgb(6, 6, 6)",
+    "rgb(7, 7, 7)",
+    "rgb(8, 8, 8)"
+  ],
+  "textStyle": {
+    "color": "rgb(240, 240, 240)",
+    "fontFamily": "Inter"
+  },
+  "tooltip": {
+    "confine": true,
+    "backgroundColor": "rgb(20, 20, 20)",
+    "borderColor": "rgb(60, 60, 60)",
+    "borderWidth": 1,
+    "padding": [
+      8,
+      10
+    ],
+    "textStyle": {
+      "color": "rgb(240, 240, 240)",
+      "fontFamily": "Inter",
+      "fontSize": 12
+    },
+    "trigger": "item",
+    "formatter": "[function]"
+  },
+  "series": [
+    {
+      "type": "funnel",
+      "data": [
+        {
+          "name": "Won",
+          "value": 81
+        },
+        {
+          "name": "Lead",
+          "value": 36
+        },
+        {
+          "name": "Proposal",
+          "value": 20
+        },
+        {
+          "name": "Qualified",
+          "value": 15
+        },
+        {
+          "name": "Negotiation",
+          "value": 9
+        }
+      ],
+      "sort": "descending",
+      "gap": 2,
+      "left": 8,
+      "right": "30%",
+      "top": 16,
+      "bottom": 8,
+      "itemStyle": {
+        "borderColor": "rgb(20, 20, 20)",
+        "borderWidth": 1
+      },
+      "label": {
+        "show": true,
+        "position": "right",
+        "color": "rgb(240, 240, 240)",
+        "fontFamily": "Inter",
+        "fontSize": 12,
+        "formatter": "[function]"
+      },
+      "labelLine": {
+        "lineStyle": {
+          "color": "rgb(60, 60, 60)"
+        }
+      }
+    }
+  ]
+}

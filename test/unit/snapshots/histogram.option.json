@@ -1,0 +1,137 @@
+{
+  "animation": true,
+  "animationDuration": 300,
+  "animationDurationUpdate": 200,
+  "color": [
+    "rgb(1, 1, 1)",
+    "rgb(2, 2, 2)",
+    "rgb(3, 3, 3)",
+    "rgb(4, 4, 4)",
+    "rgb(5, 5, 5)",
+    "rgb(6, 6, 6)",
+    "rgb(7, 7, 7)",
+    "rgb(8, 8, 8)"
+  ],
+  "textStyle": {
+    "color": "rgb(240, 240, 240)",
+    "fontFamily": "Inter"
+  },
+  "tooltip": {
+    "confine": true,
+    "backgroundColor": "rgb(20, 20, 20)",
+    "borderColor": "rgb(60, 60, 60)",
+    "borderWidth": 1,
+    "padding": [
+      8,
+      10
+    ],
+    "textStyle": {
+      "color": "rgb(240, 240, 240)",
+      "fontFamily": "Inter",
+      "fontSize": 12
+    },
+    "trigger": "axis",
+    "axisPointer": {
+      "type": "shadow",
+      "shadowStyle": {
+        "color": "rgba(60, 60, 60, 0.35)"
+      },
+      "lineStyle": {
+        "color": "rgb(60, 60, 60)"
+      }
+    },
+    "formatter": "[function]"
+  },
+  "grid": {
+    "left": 8,
+    "right": 16,
+    "top": 16,
+    "bottom": 8,
+    "outerBoundsMode": "same",
+    "outerBoundsContain": "axisLabel"
+  },
+  "xAxis": {
+    "axisLine": {
+      "lineStyle": {
+        "color": "rgb(60, 60, 60)"
+      }
+    },
+    "axisTick": {
+      "show": false
+    },
+    "type": "category",
+    "data": [
+      "0",
+      "10000",
+      "20000",
+      "30000",
+      "40000"
+    ],
+    "inverse": false,
+    "boundaryGap": true,
+    "splitLine": {
+      "show": false
+    },
+    "axisLabel": {
+      "color": "rgb(150, 150, 150)",
+      "fontFamily": "Inter",
+      "fontSize": 11,
+      "formatter": "[function]"
+    }
+  },
+  "yAxis": {
+    "axisLine": {
+      "lineStyle": {
+        "color": "rgb(60, 60, 60)"
+      }
+    },
+    "axisTick": {
+      "show": false
+    },
+    "name": "Count",
+    "nameTextStyle": {
+      "color": "rgb(150, 150, 150)",
+      "fontFamily": "Inter",
+      "fontSize": 11
+    },
+    "type": "value",
+    "scale": false,
+    "splitLine": {
+      "show": true,
+      "lineStyle": {
+        "color": "rgb(40, 40, 40)"
+      }
+    },
+    "axisLabel": {
+      "color": "rgb(150, 150, 150)",
+      "fontFamily": "Inter",
+      "fontSize": 11,
+      "formatter": "[function]"
+    }
+  },
+  "series": [
+    {
+      "name": "Count",
+      "data": [
+        50,
+        59,
+        28,
+        null,
+        24
+      ],
+      "emphasis": {
+        "focus": "series"
+      },
+      "type": "bar",
+      "barMaxWidth": 48,
+      "itemStyle": {
+        "borderRadius": [
+          2,
+          2,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

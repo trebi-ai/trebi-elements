@@ -1,0 +1,7 @@
+{
+	"mark": "donut",
+	"data": "deals",
+	"filter": { "stage": "open" },
+	"color": { "field": "region" },
+	"theta": { "field": "amount", "aggregate": "sum", "format": "money" }
+}

@@ -1,0 +1,8 @@
+{
+	"mark": "scatter",
+	"data": "deals",
+	"x": { "field": "days_open", "title": "Days open" },
+	"y": { "field": "amount", "format": "money" },
+	"color": { "field": "kind" },
+	"size": { "field": "seats" }
+}

@@ -1,8 +1,22 @@
-import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
+import { defineConfig, type Plugin } from "vite";
+
+// The build ships the chart schema, so that a page and the guide can link to it.
+const schema: Plugin = {
+	name: "trebi-chart-schema",
+	generateBundle() {
+		this.emitFile({
+			type: "asset",
+			fileName: "trebi-chart-1.schema.json",
+			source: readFileSync("schema/trebi-chart-1.schema.json"),
+		});
+	},
+};
 
 // Two entries with stable names, and hashed chunks. The daemon serves the entries
 // with no-cache and the chunks as immutable.
 export default defineConfig({
+	plugins: [schema],
 	build: {
 		target: "es2022",
 		outDir: "dist",

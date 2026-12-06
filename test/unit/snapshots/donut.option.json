@@ -1,0 +1,89 @@
+{
+  "animation": true,
+  "animationDuration": 300,
+  "animationDurationUpdate": 200,
+  "color": [
+    "rgb(1, 1, 1)",
+    "rgb(2, 2, 2)",
+    "rgb(3, 3, 3)",
+    "rgb(4, 4, 4)",
+    "rgb(5, 5, 5)",
+    "rgb(6, 6, 6)",
+    "rgb(7, 7, 7)",
+    "rgb(8, 8, 8)"
+  ],
+  "textStyle": {
+    "color": "rgb(240, 240, 240)",
+    "fontFamily": "Inter"
+  },
+  "tooltip": {
+    "confine": true,
+    "backgroundColor": "rgb(20, 20, 20)",
+    "borderColor": "rgb(60, 60, 60)",
+    "borderWidth": 1,
+    "padding": [
+      8,
+      10
+    ],
+    "textStyle": {
+      "color": "rgb(240, 240, 240)",
+      "fontFamily": "Inter",
+      "fontSize": 12
+    },
+    "trigger": "item",
+    "formatter": "[function]"
+  },
+  "legend": {
+    "top": 0,
+    "left": 0,
+    "icon": "roundRect",
+    "itemWidth": 10,
+    "itemHeight": 10,
+    "itemGap": 16,
+    "textStyle": {
+      "color": "rgb(150, 150, 150)",
+      "fontFamily": "Inter",
+      "fontSize": 12
+    }
+  },
+  "series": [
+    {
+      "type": "pie",
+      "data": [
+        {
+          "name": "NA",
+          "value": 421500
+        },
+        {
+          "name": "APAC",
+          "value": 271500
+        },
+        {
+          "name": "EMEA",
+          "value": 273500
+        }
+      ],
+      "radius": [
+        "42%",
+        "70%"
+      ],
+      "center": [
+        "50%",
+        "56%"
+      ],
+      "itemStyle": {
+        "borderColor": "rgb(20, 20, 20)",
+        "borderWidth": 2
+      },
+      "label": {
+        "show": false
+      },
+      "labelLine": {
+        "show": false
+      },
+      "emphasis": {
+        "scaleSize": 4
+      }
+    }
+  ]
+}

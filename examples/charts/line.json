@@ -1,0 +1,9 @@
+{
+	"mark": "line",
+	"data": "deals",
+	"filter": { "stage": "won" },
+	"x": { "field": "close_date", "timeUnit": "month" },
+	"y": { "field": "amount", "aggregate": "sum", "format": "money" },
+	"annotate": [{ "x": "2026-10", "text": "New pricing" }],
+	"title": "Won amount by month"
+}
