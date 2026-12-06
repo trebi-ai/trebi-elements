@@ -12,7 +12,9 @@ import {
 import type { DataSource } from "../data/store";
 import type { Row, RowSet } from "../data/types";
 import type { DataReader } from "../runtime/capabilities";
+import type { BlockImage } from "../runtime/protocol";
 import { resolveSource } from "./base";
+import { type Snapshottable, settled } from "./snapshot";
 
 type ChartInstance = Awaited<ReturnType<typeof initChart>>;
 type State = "loading" | "empty" | "error" | "offline" | "ready";
@@ -55,7 +57,7 @@ const isOffline = (err: unknown) =>
  * script of type application/json. The option attribute is a raw ECharts option that wins.
  * The element sends a `draw` event after each draw.
  */
-export class TChart extends HTMLElement {
+export class TChart extends HTMLElement implements Snapshottable {
 	static observedAttributes = ["data", "spec", "option", "height", "values"];
 
 	/** Reads the rows. When unset, the chart reads the dataset or query that the data attribute names. */
@@ -133,6 +135,17 @@ export class TChart extends HTMLElement {
 	/** Reads the rows again and draws again. */
 	refresh(): Promise<void> {
 		return this.#run();
+	}
+
+	/** The chart as a PNG on the panel color. It is null until the chart is drawn. */
+	async snapshot(): Promise<BlockImage | null> {
+		if ((await settled(this)) !== "ready" || !this.#chart) return null;
+		const url = this.#chart.getDataURL({
+			type: "png",
+			pixelRatio: 2,
+			backgroundColor: readChartTheme(this).tooltipBg,
+		});
+		return { png: url.slice(url.indexOf(",") + 1) };
 	}
 
 	#applyHeight(): void {

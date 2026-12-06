@@ -1,0 +1,183 @@
+import { Highlights } from "../markdown/anchor";
+import type { Piece } from "../markdown/markdown";
+import type { BlockImage, CommentRecord } from "../runtime/protocol";
+import { messageOf, TElement } from "./base";
+import { isSnapshottable, settled } from "./snapshot";
+
+const STYLE = `
+:host { display: block; line-height: 1.55; }
+[part="content"] { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+[part="content"] > * { margin: 0; }
+h1 { font-size: 26px; font-weight: 700; line-height: 1.25; }
+h2 { font-size: 20px; font-weight: 600; line-height: 1.3; }
+h3 { font-size: 17px; font-weight: 600; line-height: 1.35; }
+h4, h5, h6 { font-size: 14px; font-weight: 600; }
+ul, ol { padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+a { color: var(--t-primary); }
+code { font: 12px var(--t-font-mono); background: var(--t-muted); padding: 1px 5px; border-radius: 4px; }
+pre { overflow: auto; background: var(--t-muted); border-radius: var(--t-radius, 8px); padding: 12px 14px; }
+pre code { background: none; padding: 0; font-size: 12px; }
+blockquote { border-left: 3px solid var(--t-border-strong); padding-left: 12px; color: var(--t-muted-foreground); }
+blockquote > :first-child { margin-top: 0; }
+blockquote > :last-child { margin-bottom: 0; }
+hr { border: 0; border-top: 1px solid var(--t-border); width: 100%; }
+img { max-width: 100%; height: auto; border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--t-muted-foreground); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--t-border); }
+td { padding: 6px 8px; border-bottom: 1px solid var(--t-border-soft); }
+mark[part="anchor"] { background: color-mix(in oklch, var(--t-wait) 25%, transparent); color: inherit; border-radius: 3px; cursor: pointer; }
+t-chart[data-block], t-kpi[data-block], t-ask[data-block] { border: 1px solid var(--t-border); border-radius: 10px; padding: 12px 14px; }
+[data-block] { scroll-margin-top: 16px; }
+[data-commented] { outline: 2px solid color-mix(in oklch, var(--t-wait) 55%, transparent); outline-offset: 2px; }
+[part="block-error"] { border: 1px solid var(--t-fail); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--t-fail); }
+`;
+
+/**
+ * Markdown with live blocks. The text comes from the markdown property, the src attribute
+ * (a path next to the page), or a child script of type text/markdown. The HTML passes a
+ * sanitizer. A fence ```t-chart #revenue with a JSON body makes <t-chart data-block="revenue">.
+ *
+ * With the comments capability, an open comment shows on its quote or its block. A click on a
+ * comment, or on a block, sends the event comment.focus to the host.
+ */
+export class TMarkdown extends TElement {
+	static observedAttributes = ["src"];
+
+	#markdown: string | null = null;
+	#comments: CommentRecord[] = [];
+	#commentsOn = false;
+	#highlights: Highlights;
+	#offChanged: (() => void) | null = null;
+
+	constructor() {
+		super(STYLE);
+		this.#highlights = new Highlights(this.content);
+		this.content.addEventListener("click", (e) => this.#click(e));
+	}
+
+	get markdown(): string | null {
+		return this.#markdown;
+	}
+
+	/** The Markdown text. It wins over src and over the child script. */
+	set markdown(text: string | null) {
+		this.#markdown = text;
+		if (this.isConnected) this.schedule();
+	}
+
+	get comments(): CommentRecord[] {
+		return this.#comments;
+	}
+
+	/** The comments to show. The capability sets them too. */
+	set comments(list: CommentRecord[]) {
+		this.#comments = list;
+		this.#highlights.apply(list);
+	}
+
+	protected override disconnected(): void {
+		this.#offChanged?.();
+		this.#offChanged = null;
+	}
+
+	protected async load(gen: number): Promise<void> {
+		this.show("loading");
+		const text = await this.#text();
+		if (!this.current(gen)) return;
+		if (text.trim() === "") {
+			this.show("empty", "No content");
+			return;
+		}
+		const { MarkdownRenderer } = await import("../markdown/markdown");
+		if (!this.current(gen)) return;
+		this.content.replaceChildren(...this.#nodes(new MarkdownRenderer().render(text)));
+		this.show("ready");
+		this.#highlights.apply(this.#comments);
+		this.dispatchEvent(new Event("draw"));
+		void this.#followComments(gen);
+	}
+
+	async #text(): Promise<string> {
+		if (this.#markdown !== null) return this.#markdown;
+		const src = this.getAttribute("src");
+		if (src) {
+			const res = await fetch(new URL(src, this.ownerDocument.baseURI));
+			if (!res.ok) throw new Error(`Could not read ${src} (${res.status})`);
+			return res.text();
+		}
+		return this.querySelector('script[type="text/markdown"]')?.textContent ?? "";
+	}
+
+	#nodes(pieces: Piece[]): Node[] {
+		return pieces.map((p) => {
+			if (p.kind === "html") return p.fragment;
+			if (p.kind === "error") return this.#error(p.message);
+			const el = document.createElement(p.name);
+			for (const [k, v] of Object.entries(p.attrs)) el.setAttribute(k, v);
+			if (p.id) el.setAttribute("data-block", p.id);
+			if (p.text !== undefined) el.textContent = p.text;
+			return el;
+		});
+	}
+
+	#error(message: string): HTMLElement {
+		const box = document.createElement("div");
+		box.setAttribute("part", "block-error");
+		box.setAttribute("role", "alert");
+		box.textContent = message;
+		return box;
+	}
+
+	/** Reads the comments when the page declares the capability. Without it, nothing shows. */
+	async #followComments(gen: number): Promise<void> {
+		const trebi = window.trebi;
+		if (!trebi) return;
+		try {
+			const cap = await trebi.use("comments");
+			if (!cap || !this.current(gen)) return;
+			this.#commentsOn = true;
+			const read = async () => {
+				try {
+					this.comments = await cap.list();
+				} catch (err) {
+					console.warn(`t-markdown: ${messageOf(err)}`);
+				}
+			};
+			this.#offChanged?.();
+			this.#offChanged = trebi.on("comments.changed", () => void read());
+			await read();
+		} catch {
+			// No comments here: the host did not declare them, or there is no host.
+		}
+	}
+
+	#click(e: Event): void {
+		if (!this.#commentsOn) return;
+		const target = e.target as Element | null;
+		const mark = target?.closest("mark[data-comment]");
+		if (mark) {
+			window.trebi?.emit("comment.focus", { comment: mark.getAttribute("data-comment") ?? "" });
+			return;
+		}
+		const block = target?.closest("[data-block]")?.getAttribute("data-block");
+		if (block) window.trebi?.emit("comment.focus", { block });
+	}
+
+	/**
+	 * An image for each block that can draw one, by block id. `ids` limits it. A block with no
+	 * image (a table) is not in the result: the export uses its data.
+	 */
+	async snapshot(ids?: string[]): Promise<Record<string, BlockImage>> {
+		await settled(this);
+		const images: Record<string, BlockImage> = {};
+		for (const el of this.content.querySelectorAll("[data-block]")) {
+			const id = el.getAttribute("data-block") ?? "";
+			if (ids && !ids.includes(id)) continue;
+			if (!isSnapshottable(el)) continue;
+			const image = await el.snapshot();
+			if (image) images[id] = image;
+		}
+		return images;
+	}
+}

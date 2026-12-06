@@ -1,14 +1,25 @@
 import { Bridge, BridgeError } from "./bridge";
 import {
 	BridgeAsk,
+	BridgeAssets,
+	BridgeComments,
 	BridgeConnectors,
 	BridgeData,
 	BridgeDb,
 	BridgeDownloads,
+	BridgeUser,
 	type Capabilities,
 	type DataReader,
 } from "./capabilities";
-import { type CapabilityName, PROTOCOL, type ThemeEvent } from "./protocol";
+import {
+	type CapabilityName,
+	type HostEventData,
+	type HostEventName,
+	type PageEventData,
+	type PageEventName,
+	PROTOCOL,
+	type ThemeEvent,
+} from "./protocol";
 import { applyTheme, installDefaults, type ThemeRoot } from "./theme";
 
 export type { Capabilities, CapabilityName, ThemeEvent };
@@ -22,6 +33,10 @@ export interface Trebi {
 	onTheme(fn: (t: ThemeEvent) => void): () => void;
 	/** The host tells the page that a dataset has a new version. */
 	onDatasetChanged(fn: (e: { dataset: string; version: number }) => void): () => void;
+	/** Listens to any event of the host. It returns a function that stops the listener. */
+	on<N extends HostEventName>(name: N, fn: (data: HostEventData[N]) => void): () => void;
+	/** Tells the host about the page. A page with no host does nothing. */
+	emit<N extends PageEventName>(name: N, data: PageEventData[N]): void;
 }
 
 export interface TrebiOptions {
@@ -75,6 +90,14 @@ export class TrebiRuntime implements Trebi {
 		return this.#bridge.on("dataset.changed", fn);
 	}
 
+	on<N extends HostEventName>(name: N, fn: (data: HostEventData[N]) => void): () => void {
+		return this.#bridge.on(name, fn);
+	}
+
+	emit<N extends PageEventName>(name: N, data: PageEventData[N]): void {
+		this.#bridge.emit(name, data);
+	}
+
 	#make<N extends CapabilityName>(name: N): Capabilities[CapabilityName] {
 		const b = this.#bridge;
 		switch (name) {
@@ -88,6 +111,12 @@ export class TrebiRuntime implements Trebi {
 				return new BridgeAsk(b);
 			case "downloads":
 				return new BridgeDownloads(b);
+			case "assets":
+				return new BridgeAssets(b);
+			case "comments":
+				return new BridgeComments(b);
+			case "user":
+				return new BridgeUser(b);
 		}
 		throw new BridgeError("not_declared", `unknown capability ${name}`);
 	}

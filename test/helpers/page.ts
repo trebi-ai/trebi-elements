@@ -101,13 +101,19 @@ export async function until<T>(check: () => T | false | null | undefined, ms = 5
 }
 
 /** A stand-in for the runtime of the page. `caps` holds the capabilities that `use` returns. */
-export function fakeTrebi(caps: Record<string, unknown>): void {
+export function fakeTrebi(
+	caps: Record<string, unknown>,
+	extra: Record<string, unknown> = {},
+): void {
 	(window as unknown as { trebi: unknown }).trebi = {
 		use: async (name: string) => {
 			if (!(name in caps)) throw new Error(`No capability ${name}`);
 			return caps[name];
 		},
 		onTheme: () => () => {},
+		on: () => () => {},
+		emit: () => {},
+		...extra,
 	};
 }
 

@@ -1,15 +1,17 @@
 import { define } from "./elements/define";
+import { TAsk } from "./elements/t-ask";
 import { TButton } from "./elements/t-button";
 import { TChart } from "./elements/t-chart";
 import { TDataset } from "./elements/t-dataset";
 import { TForm } from "./elements/t-form";
 import { TKpi } from "./elements/t-kpi";
+import { TMarkdown } from "./elements/t-markdown";
 import { TParam } from "./elements/t-param";
 import { TQuery } from "./elements/t-query";
 import { TTable } from "./elements/t-table";
 
 export * from "./runtime/trebi";
-export { TButton, TChart, TDataset, TForm, TKpi, TParam, TQuery, TTable };
+export { TAsk, TButton, TChart, TDataset, TForm, TKpi, TMarkdown, TParam, TQuery, TTable };
 
 // Each t-* element registers here. A name that is taken stays with its first owner.
 // The sources come first, so that an element finds the store of a name when it starts.
@@ -22,4 +24,6 @@ if (typeof customElements !== "undefined") {
 	define("t-kpi", TKpi);
 	define("t-form", TForm);
 	define("t-button", TButton);
+	define("t-markdown", TMarkdown);
+	define("t-ask", TAsk);
 }

@@ -225,13 +225,22 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		req.on("data", (c: Buffer) => chunks.push(c));
 		req.on("end", () => {
 			try {
-				const { file, source, head, body, html } = JSON.parse(
-					Buffer.concat(chunks).toString("utf8"),
-				);
+				const {
+					file,
+					source,
+					head,
+					body,
+					html,
+					files: extra,
+				} = JSON.parse(Buffer.concat(chunks).toString("utf8"));
 				const files = new Map<string, { body: Buffer | string; type: string }>();
 				// A page with its own HTML is a plain page, with no compile step.
 				if (html !== undefined) {
 					files.set("index.html", { body: html, type: types[".html"] as string });
+					// More files of the page, for example doc.md. Each is text.
+					for (const [name, text] of Object.entries((extra ?? {}) as Record<string, string>)) {
+						files.set(name, { body: text, type: types[path.extname(name)] ?? "text/markdown" });
+					}
 					pages.set(id, files);
 					return send(res, 200, "ok");
 				}

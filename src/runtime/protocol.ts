@@ -2,7 +2,16 @@
 
 export const PROTOCOL = "trebi-artifact/1";
 
-export const CAPABILITY_NAMES = ["data", "connectors", "db", "ask", "downloads"] as const;
+export const CAPABILITY_NAMES = [
+	"data",
+	"connectors",
+	"db",
+	"ask",
+	"downloads",
+	"assets",
+	"comments",
+	"user",
+] as const;
 export type CapabilityName = (typeof CAPABILITY_NAMES)[number];
 
 export const ERROR_CODES = [
@@ -93,12 +102,18 @@ export interface HostEventData {
 	"access.changed": undefined;
 	theme: { mode: "light" | "dark" };
 	params: Record<string, string>;
+	/** Asks the page for an image of each block. `blocks` limits it to those ids. */
+	snapshot: { request: string; blocks?: string[] };
+	"comments.changed": undefined;
 }
 export type HostEventName = keyof HostEventData;
 
 export interface PageEventData {
 	"page.error": { message: string; stack?: string };
 	"canvas.open": { board: string };
+	/** A click on a comment anchor (`comment`) or on a block (`block`). */
+	"comment.focus": { comment?: string; block?: string };
+	"snapshot.result": { request: string; images: Record<string, BlockImage> };
 }
 export type PageEventName = keyof PageEventData;
 
@@ -211,6 +226,67 @@ export interface DataAppendArgs {
 	rows: string[][];
 }
 
+/** The image of one block. `png` is base64. */
+export interface BlockImage {
+	png?: string;
+	svg?: string;
+}
+
+/** A text-quote selector. `block` alone is the whole block. */
+export interface Anchor {
+	block?: string;
+	quote?: string;
+	prefix?: string;
+	suffix?: string;
+}
+
+export type CommentState = "open" | "sent" | "resolved";
+
+export interface CommentRecord {
+	id: string;
+	artifact_id: string;
+	version: number;
+	parent_id?: string;
+	anchor: Anchor;
+	text: string;
+	author_kind: string;
+	author: string;
+	state: CommentState;
+	orphaned?: boolean;
+	conversation_id?: string;
+	revision: number;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface CommentsListArgs {
+	version?: number;
+	state?: CommentState;
+}
+export interface CommentsAddArgs {
+	anchor: Anchor;
+	text: string;
+	parent_id?: string;
+	send?: boolean;
+}
+
+export interface AssetInfo {
+	path: string;
+	name: string;
+	mime: string;
+	bytes: number;
+}
+export interface AssetsPutArgs {
+	name: string;
+	mime: string;
+	content_base64: string;
+}
+
+export interface UserInfo {
+	name: string;
+	role: "owner" | "viewer";
+}
+
 export interface DownloadsSaveArgs {
 	name: string;
 	mime: string;
@@ -229,7 +305,12 @@ export type CallRequest =
 	| { capability: "data"; method: "list" }
 	| { capability: "data"; method: "refresh"; args: DataRefreshArgs }
 	| { capability: "data"; method: "append"; args: DataAppendArgs }
-	| { capability: "downloads"; method: "save"; args: DownloadsSaveArgs };
+	| { capability: "downloads"; method: "save"; args: DownloadsSaveArgs }
+	| { capability: "assets"; method: "put"; args: AssetsPutArgs }
+	| { capability: "assets"; method: "list" }
+	| { capability: "comments"; method: "list"; args: CommentsListArgs }
+	| { capability: "comments"; method: "add"; args: CommentsAddArgs }
+	| { capability: "user"; method: "get" };
 
 // Encode
 

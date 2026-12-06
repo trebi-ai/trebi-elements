@@ -1,10 +1,13 @@
 import { formatValue } from "../chart/format";
 import type { TimeUnit } from "../chart/spec";
+import { readChartTheme } from "../chart/theme";
 import { bucketOf, fillKeys } from "../chart/time";
 import { aggregate } from "../data/aggregate";
 import { aggName, parseAggregate } from "../data/expr";
 import type { Aggregate, Row } from "../data/types";
+import type { BlockImage } from "../runtime/protocol";
 import { TElement } from "./base";
+import { type Snapshottable, settled } from "./snapshot";
 
 const STYLE = `
 :host { display: block; }
@@ -31,7 +34,7 @@ const text = (v: number | null, format: string) =>
  * With trend, the value is the newest period. The element shows the change from the period
  * before and a sparkline of all periods.
  */
-export class TKpi extends TElement {
+export class TKpi extends TElement implements Snapshottable {
 	static observedAttributes = ["data", "value", "format", "label", "trend"];
 
 	constructor() {
@@ -62,6 +65,40 @@ export class TKpi extends TElement {
 		this.#render(value, series, format, trend?.unit);
 		this.show("ready");
 		this.dispatchEvent(new Event("draw"));
+	}
+
+	/** The label, the value and the change as a PNG on the panel color. */
+	async snapshot(): Promise<BlockImage | null> {
+		if ((await settled(this)) !== "ready") return null;
+		const line = (part: string) =>
+			this.content.querySelector(`[part="${part}"]`)?.textContent ?? "";
+		const rows = [
+			{ text: line("label"), size: 12, weight: 400, muted: true },
+			{ text: line("value"), size: 28, weight: 600, muted: false },
+			{ text: line("change"), size: 12, weight: 400, muted: true },
+		].filter((r) => r.text);
+		const theme = readChartTheme(this);
+		const scale = 2;
+		const width = 240;
+		const height = 16 + rows.reduce((h, r) => h + r.size * 1.4 + 4, 0);
+		const canvas = document.createElement("canvas");
+		canvas.width = width * scale;
+		canvas.height = Math.ceil(height) * scale;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return null;
+		ctx.scale(scale, scale);
+		ctx.fillStyle = theme.tooltipBg;
+		ctx.fillRect(0, 0, width, height);
+		ctx.textBaseline = "top";
+		let y = 8;
+		for (const r of rows) {
+			ctx.fillStyle = r.muted ? theme.muted : theme.text;
+			ctx.font = `${r.weight} ${r.size}px ${theme.fontSans}`;
+			ctx.fillText(r.text, 12, y, width - 24);
+			y += r.size * 1.4 + 4;
+		}
+		const url = canvas.toDataURL("image/png");
+		return { png: url.slice(url.indexOf(",") + 1) };
 	}
 
 	#trend(): { column: string; unit: TimeUnit } | null {

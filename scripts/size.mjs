@@ -11,6 +11,8 @@ const dist = path.join(root, "dist");
 const budgets = {
 	"trebi.js": 12 * 1024,
 	"index.js": 60 * 1024,
+	// The doc viewer imports the elements, so its figure holds them too.
+	"doc.js": 60 * 1024,
 };
 
 const STATIC_IMPORT = /(?:^|[;}\s])(?:import|export)\s*(?:[^"'();]*?\bfrom\s*)?["']([^"']+)["']/g;
@@ -36,9 +38,10 @@ const gz = (f, dir = dist) => gzipSync(readFileSync(path.join(dir, f)), { level:
 // The chunks that only a dynamic import() loads. ECharts is here. A page loads the forms that it draws.
 const LAZY_LIMIT = 320 * 1024;
 
-// The lazy chunks of the data readers. Each has its own limit. A page that reads data loads
-// hyparquet. Only a t-query with sql loads DuckDB.
+// The lazy chunks with their own limit. A page that reads data loads hyparquet. Only a t-query
+// with sql loads DuckDB. A t-markdown loads the Markdown parser and the sanitizer.
 const dataChunks = {
+	"chunks/markdown-": 24 * 1024,
 	"chunks/hyparquet-": 32 * 1024,
 	"chunks/duckdb-": 64 * 1024,
 };

@@ -15,7 +15,7 @@ const db = await trebi.use("db");
 const note = await db?.get("notes", "deal-5521");
 ```
 
-`use` returns `null` when the manifest of the page does not declare the capability. The capabilities are `data`, `connectors`, `db`, `ask`, and `downloads`.
+`use` returns `null` when the manifest of the page does not declare the capability. The capabilities are `data`, `connectors`, `db`, `ask`, `downloads`, `assets`, `comments`, and `user`.
 
 The page talks to its host over the bridge `trebi-artifact/1`. The frames are in `contract/CONTRACT.md`.
 

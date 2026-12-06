@@ -1,13 +1,18 @@
 import type { Bridge } from "./bridge";
 import type {
 	AskResult,
+	AssetInfo,
 	CallResult,
 	CapabilityName,
+	CommentRecord,
+	CommentsAddArgs,
+	CommentsListArgs,
 	DatasetInfo,
 	DatasetVersion,
 	DbListResult,
 	DbRecord,
 	Display,
+	UserInfo,
 } from "./protocol";
 
 /** The read side of data. `src/data` supplies it. Reads use the content link, not the bridge. */
@@ -46,12 +51,29 @@ export interface DownloadsCap {
 	save(name: string, data: Blob | ArrayBuffer | string, mime?: string): Promise<void>;
 }
 
+export interface AssetsCap {
+	put(name: string, data: Blob | ArrayBuffer, mime?: string): Promise<string>;
+	list(): Promise<AssetInfo[]>;
+}
+
+export interface CommentsCap {
+	list(q?: CommentsListArgs): Promise<CommentRecord[]>;
+	add(c: CommentsAddArgs): Promise<CommentRecord>;
+}
+
+export interface UserCap {
+	get(): Promise<UserInfo>;
+}
+
 export interface Capabilities {
 	data: DataCap;
 	connectors: ConnectorsCap;
 	db: DbCap;
 	ask: AskCap;
 	downloads: DownloadsCap;
+	assets: AssetsCap;
+	comments: CommentsCap;
+	user: UserCap;
 }
 
 export type { CapabilityName };
@@ -180,6 +202,57 @@ export class BridgeDownloads implements DownloadsCap {
 			method: "save",
 			args: { name, mime, content_base64: toBase64(bytes) },
 		});
+	}
+}
+
+export class BridgeAssets implements AssetsCap {
+	constructor(private readonly bridge: Bridge) {}
+
+	async put(name: string, data: Blob | ArrayBuffer, mime = "application/octet-stream") {
+		const bytes = new Uint8Array(data instanceof Blob ? await data.arrayBuffer() : data);
+		const r = await this.bridge.request<{ path: string }>({
+			capability: "assets",
+			method: "put",
+			args: { name, mime, content_base64: toBase64(bytes) },
+		});
+		return r.path;
+	}
+
+	async list() {
+		const r = await this.bridge.request<{ assets: AssetInfo[] }>({
+			capability: "assets",
+			method: "list",
+		});
+		return r.assets;
+	}
+}
+
+export class BridgeComments implements CommentsCap {
+	constructor(private readonly bridge: Bridge) {}
+
+	async list(q: CommentsListArgs = {}) {
+		const r = await this.bridge.request<{ comments: CommentRecord[] }>({
+			capability: "comments",
+			method: "list",
+			args: q,
+		});
+		return r.comments;
+	}
+
+	add(c: CommentsAddArgs) {
+		return this.bridge.request<CommentRecord>({
+			capability: "comments",
+			method: "add",
+			args: c,
+		});
+	}
+}
+
+export class BridgeUser implements UserCap {
+	constructor(private readonly bridge: Bridge) {}
+
+	get() {
+		return this.bridge.request<UserInfo>({ capability: "user", method: "get" });
 	}
 }
 

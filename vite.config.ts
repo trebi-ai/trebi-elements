@@ -14,10 +14,22 @@ const schema: Plugin = {
 	},
 };
 
-// Two entries with stable names, and hashed chunks. The daemon serves the entries
+// The doc viewer page is a static file. The daemon serves it as the entry of a doc.
+const viewer: Plugin = {
+	name: "trebi-doc-viewer",
+	generateBundle() {
+		this.emitFile({
+			type: "asset",
+			fileName: "doc.html",
+			source: readFileSync("src/doc/doc.html"),
+		});
+	},
+};
+
+// Three entries with stable names, and hashed chunks. The daemon serves the entries
 // with no-cache and the chunks as immutable.
 export default defineConfig({
-	plugins: [schema, duckdbFiles()],
+	plugins: [schema, viewer, duckdbFiles()],
 	// A library build keeps process.env. The page has no process, so ECharts would fail there.
 	define: { "process.env.NODE_ENV": '"production"' },
 	build: {
@@ -26,7 +38,7 @@ export default defineConfig({
 		emptyOutDir: true,
 		sourcemap: false,
 		lib: {
-			entry: { trebi: "src/runtime/trebi.ts", index: "src/index.ts" },
+			entry: { trebi: "src/runtime/trebi.ts", index: "src/index.ts", doc: "src/doc/doc.ts" },
 			formats: ["es"],
 			fileName: (_format, name) => `${name}.js`,
 		},
