@@ -1,0 +1,18 @@
+{
+	"title": "Hours asleep by night",
+	"min": 0,
+	"max": 9.5,
+	"unit": " h",
+	"format": "0.0",
+	"color": 3,
+	"band": { "from": 7, "to": 9, "label": "7–9 h" },
+	"rows": [
+		{ "label": "Mon", "value": 5.92 },
+		{ "label": "Tue", "value": 6.57 },
+		{ "label": "Wed", "value": 7.03 },
+		{ "label": "Thu", "value": 7.17 },
+		{ "label": "Fri", "value": 7.78 },
+		{ "label": "Sat", "value": 6.4 },
+		{ "label": "Sun" }
+	]
+}

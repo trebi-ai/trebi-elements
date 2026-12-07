@@ -1,0 +1,17 @@
+{
+	"title": "Sleep stages, night by night",
+	"series": [
+		{ "name": "Deep", "color": "#2c3e9e" },
+		{ "name": "REM", "color": "#a03aa6" },
+		{ "name": "Light", "color": "#7ea6e0" },
+		{ "name": "Awake", "color": "#b8bfca" }
+	],
+	"rows": [
+		{ "label": "Mon 30/11", "values": [51, 86, 218, 7], "text": "5.9 h", "note": "00:12 → 06:14" },
+		{ "label": "Tue 01/12", "values": [53, 83, 258, 5], "text": "6.6 h", "note": "00:21 → 07:00" },
+		{ "label": "Wed 02/12", "values": [62, 84, 276, 60], "text": "7.0 h", "note": "23:32 → 07:34" },
+		{ "label": "Thu 03/12", "values": [57, 100, 273, 8], "text": "7.2 h", "note": "23:53 → 07:11" },
+		{ "label": "Fri 04/12", "values": [55, 97, 315, 9], "text": "7.8 h", "note": "23:02 → 06:58" },
+		{ "label": "Sat 05/12", "values": [54, 74, 256, 4], "text": "6.4 h", "note": "23:51 → 06:19" }
+	]
+}

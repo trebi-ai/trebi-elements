@@ -27,6 +27,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm ssr:check
       - run: pnpm size
 
   # The Linux runner is Ubuntu 20.04, which Playwright no longer supports.

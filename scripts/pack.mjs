@@ -3,7 +3,7 @@
 //
 //   pnpm build && node scripts/pack.mjs [--version 1.2.3] [--out pack]
 //
-// Output: <out>/elements@1/, <out>/react@1/, trebi-elements_<version>.tar.gz, SHA256SUMS, and
+// Output: <out>/elements@1/, <out>/react@1/, <out>/ssr@1/, trebi-elements_<version>.tar.gz, SHA256SUMS, and
 // <lib>-<major>.manifest.json, a copy of each manifest.json for the release files.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -95,7 +95,7 @@ function writePack(lib, major, sources, extra = {}) {
 	return { dir, files };
 }
 
-for (const d of ["dist", "dist-react"]) {
+for (const d of ["dist", "dist-react", "dist-ssr"]) {
 	if (!existsSync(path.join(root, d))) throw new Error(`${d}/ is missing. Run pnpm build first.`);
 }
 
@@ -106,9 +106,11 @@ const react = writePack("react", "1", [path.join(root, "dist-react")], {
 	"theme.css": readFileSync(path.join(reactSrc, "theme.css")),
 	"tailwind.js": tailwindScript(),
 });
+// trebi runs ssr@1/chart.js in goja. It is a separate pack, because a share uploads each file of elements@1.
+const ssr = writePack("ssr", "1", [path.join(root, "dist-ssr")]);
 
 // Each local entry of the import map must be a packed file.
-const trees = { "elements@1": elements.files, "react@1": react.files };
+const trees = { "elements@1": elements.files, "react@1": react.files, "ssr@1": ssr.files };
 const imports = JSON.parse(readFileSync(path.join(reactSrc, "importmap.json"), "utf8")).imports;
 for (const [name, url] of Object.entries(imports)) {
 	const m = /^\/_t\/([^/]+)\/(.+)$/.exec(url);
@@ -131,9 +133,13 @@ for (const [group, lists] of [
 }
 
 const tarball = `trebi-elements_${version}.tar.gz`;
-execFileSync("tar", ["-czf", path.join(out, tarball), "-C", out, "elements@1", "react@1"], {
-	env: { ...process.env, COPYFILE_DISABLE: "1" },
-});
+execFileSync(
+	"tar",
+	["-czf", path.join(out, tarball), "-C", out, "elements@1", "react@1", "ssr@1"],
+	{
+		env: { ...process.env, COPYFILE_DISABLE: "1" },
+	},
+);
 writeFileSync(
 	path.join(out, "SHA256SUMS"),
 	`${sha256(readFileSync(path.join(out, tarball)))}  ${tarball}\n`,

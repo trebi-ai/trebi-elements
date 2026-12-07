@@ -27,7 +27,7 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { text-align: left; color: var(--t-muted-foreground); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--t-border); }
 td { padding: 6px 8px; border-bottom: 1px solid var(--t-border-soft); }
 mark[part="anchor"] { background: color-mix(in oklch, var(--t-wait) 25%, transparent); color: inherit; border-radius: 3px; cursor: pointer; }
-t-chart[data-block], t-kpi[data-block], t-ask[data-block] { border: 1px solid var(--t-border); border-radius: 10px; padding: 12px 14px; }
+t-chart[data-block], t-kpi[data-block], t-bars[data-block], t-ask[data-block] { border: 1px solid var(--t-border); border-radius: 10px; padding: 12px 14px; }
 [data-block] { scroll-margin-top: 16px; }
 [part="kpi-row"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 [data-commented] { outline: 2px solid color-mix(in oklch, var(--t-wait) 55%, transparent); outline-offset: 2px; }

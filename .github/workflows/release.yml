@@ -26,6 +26,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm ssr:check
       - run: pnpm size
       - name: Pack
         run: node scripts/pack.mjs --version "${GITHUB_REF_NAME#v}" --out "$RUNNER_TEMP/pack"
@@ -39,4 +40,5 @@ jobs:
             "$RUNNER_TEMP/pack/SHA256SUMS" \
             "$RUNNER_TEMP/pack/elements-1.manifest.json" \
             "$RUNNER_TEMP/pack/react-1.manifest.json" \
+            "$RUNNER_TEMP/pack/ssr-1.manifest.json" \
             --title "$GITHUB_REF_NAME" --generate-notes

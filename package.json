@@ -10,14 +10,15 @@
 		"node": ">=22"
 	},
 	"scripts": {
-		"check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm size",
+		"check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm ssr:check && pnpm size",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
 		"typecheck": "tsc",
-		"build": "vite build && vite build -c vite.react.config.ts",
+		"build": "vite build && vite build -c vite.react.config.ts && vite build -c vite.ssr.config.ts",
 		"test": "vitest run --project unit",
 		"test:browser": "vitest run --project browser",
 		"size": "node scripts/size.mjs",
+		"ssr:check": "node scripts/ssr-check.mjs",
 		"contract": "scripts/check-contract.sh",
 		"pack:embed": "node scripts/pack.mjs"
 	},

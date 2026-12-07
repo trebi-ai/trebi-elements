@@ -1,0 +1,17 @@
+{
+	"title": "Steps by day",
+	"max": 10000,
+	"color": 2,
+	"format": "0",
+	"ref": { "value": 4430, "label": "last week avg" },
+	"tones": [3000, 4500],
+	"rows": [
+		{ "label": "Mon", "value": 3328 },
+		{ "label": "Tue", "value": 2517 },
+		{ "label": "Wed", "value": 1836, "tone": "bad" },
+		{ "label": "Thu", "value": 4847 },
+		{ "label": "Fri", "value": 3997 },
+		{ "label": "Sat", "value": 3571 },
+		{ "label": "Sun" }
+	]
+}

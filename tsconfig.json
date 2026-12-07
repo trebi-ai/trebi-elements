@@ -25,6 +25,7 @@
 		"kits",
 		"vite.config.ts",
 		"vite.react.config.ts",
+		"vite.ssr.config.ts",
 		"vitest.config.ts"
 	]
 }

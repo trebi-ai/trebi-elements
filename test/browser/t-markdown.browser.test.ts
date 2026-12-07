@@ -69,6 +69,38 @@ describe("t-markdown", () => {
 		await ready(chart);
 	});
 
+	it("takes values and height of a t-chart body out of the spec", async () => {
+		const body = {
+			mark: "bar",
+			x: { field: "day", sort: "data" },
+			y: { field: "steps" },
+			values: [
+				{ day: "Mon", steps: 3328 },
+				{ day: "Tue", steps: 2517 },
+			],
+			height: 200,
+		};
+		const md = await render(fence("t-chart #c", JSON.stringify(body)));
+		const chart = inside(md, 't-chart[data-block="c"]') as HTMLElement;
+		const { values, height, ...spec } = body;
+		expect(JSON.parse(chart.getAttribute("spec") ?? "")).toEqual(spec);
+		expect(JSON.parse(chart.getAttribute("values") ?? "")).toEqual(values);
+		expect(chart.getAttribute("height")).toBe("200");
+		await ready(chart);
+		const frame = chart.shadowRoot?.querySelector('[part="frame"]') as HTMLElement;
+		expect(frame.getBoundingClientRect().height).toBe(200);
+	});
+
+	it("draws a t-bars fence in a block box", async () => {
+		const body = { title: "Steps", max: 10, legend: false, rows: [{ label: "Mon", value: 5 }] };
+		const md = await render(fence("t-bars #steps", JSON.stringify(body)));
+		const el = inside(md, 't-bars[data-block="steps"]') as HTMLElement;
+		expect(el.getAttribute("legend")).toBe("false");
+		await ready(el);
+		expect(getComputedStyle(el).borderTopWidth).toBe("1px");
+		expect(el.shadowRoot?.querySelector('[part="fill"]')).not.toBeNull();
+	});
+
 	it("turns the JSON body of other elements into attributes", async () => {
 		const md = await render(
 			fence(

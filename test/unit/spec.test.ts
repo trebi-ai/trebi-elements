@@ -105,3 +105,28 @@ describe("the schema", () => {
 		}
 	});
 });
+
+describe("the t-bars schema", () => {
+	const ajv = new Ajv2020({ allErrors: true, strict: false });
+	const bars = JSON.parse(
+		readFileSync(path.resolve(import.meta.dirname, "../../schema/t-bars.schema.json"), "utf8"),
+	);
+	const check = ajv.compile(bars);
+	const examples = import.meta.glob("../../examples/bars/*.json", {
+		eager: true,
+		import: "default",
+	}) as Record<string, unknown>;
+
+	it("accepts each examples/bars/*.json", () => {
+		expect(Object.keys(examples)).toHaveLength(3);
+		for (const [file, block] of Object.entries(examples)) {
+			expect(check(block), `${file}: ${JSON.stringify(check.errors)}`).toBe(true);
+		}
+	});
+
+	it("rejects rows that are not a list and ignores unknown keys", () => {
+		expect(check({ rows: 3 })).toBe(false);
+		expect(check({ title: "x" })).toBe(false);
+		expect(check({ rows: [], extra: { any: 1 } })).toBe(true);
+	});
+});

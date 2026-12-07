@@ -84,6 +84,30 @@ describe("t-kpi", () => {
 		expect(getComputedStyle(change).color).toBe(tokenColor("--t-fail"));
 	});
 
+	it("shows the unit, the tone pill, and a spark with a gap", async () => {
+		const host = mount(
+			`<t-kpi label="Resting HR" unit="bpm" delta="steady" tone="warn" spark="[63,64,null,65]" color="6">64</t-kpi>`,
+		);
+		const kpi = host.querySelector("t-kpi") as HTMLElement;
+		await ready(kpi);
+		const root = kpi.shadowRoot as ShadowRoot;
+		expect(root.querySelector("[part=value]")?.textContent).toBe("64");
+		expect(root.querySelector("[part=unit]")?.textContent).toBe("bpm");
+		const change = root.querySelector("[part=change]") as HTMLElement;
+		expect(getComputedStyle(change).color).toBe(tokenColor("--t-wait"));
+		expect(getComputedStyle(change).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+		const lines = root.querySelectorAll("[part=spark] polyline");
+		expect(lines).toHaveLength(2);
+		expect(getComputedStyle(lines[0] as Element).stroke).toBe(tokenColor("--t-chart-6"));
+	});
+
+	it("shows the error state for a bad spark", async () => {
+		const host = mount(`<t-kpi spark="{">5</t-kpi>`);
+		const kpi = host.querySelector("t-kpi") as HTMLElement;
+		await ready(kpi, "error");
+		expect(textOf(kpi)).toContain("The spark attribute is a JSON list of numbers");
+	});
+
 	it("asks for data when there is no data and no text", async () => {
 		const host = mount(`<t-kpi label="Cars" delta="+3"></t-kpi>`);
 		const kpi = host.querySelector("t-kpi") as HTMLElement;

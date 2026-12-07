@@ -3,15 +3,13 @@ import { defineConfig, type Plugin } from "vite";
 import { duckdbFiles } from "./scripts/duckdb-files";
 import { preloadGraph } from "./scripts/preload-graph";
 
-// The build ships the chart schema, so that a page and the guide can link to it.
+// The build ships the schemas, so that a page, the guide, and trebi can link to them.
 const schema: Plugin = {
-	name: "trebi-chart-schema",
+	name: "trebi-schemas",
 	generateBundle() {
-		this.emitFile({
-			type: "asset",
-			fileName: "trebi-chart-1.schema.json",
-			source: readFileSync("schema/trebi-chart-1.schema.json"),
-		});
+		for (const fileName of ["trebi-chart-1.schema.json", "t-bars.schema.json"]) {
+			this.emitFile({ type: "asset", fileName, source: readFileSync(`schema/${fileName}`) });
+		}
 	},
 };
 

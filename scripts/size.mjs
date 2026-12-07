@@ -171,4 +171,12 @@ if (!existsSync(reactDist)) {
 	report("react@1 tailwind.js", gz(tailwind, vendor), 135 * 1024, 1);
 }
 
+// The pack ssr@1. trebi loads chart.js in goja to draw a chart for a mail. No page loads it.
+const ssrDist = path.join(root, "dist-ssr");
+const ssrLimit = 256 * 1024;
+if (!existsSync(path.join(ssrDist, "chart.js"))) {
+	console.log("FAIL dist-ssr/chart.js is missing. Run pnpm build first.");
+	failed = true;
+} else report("ssr@1 chart.js", gz("chart.js", ssrDist), ssrLimit, 1);
+
 process.exit(failed ? 1 : 0);

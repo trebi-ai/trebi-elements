@@ -10,6 +10,7 @@ export const BLOCK_ELEMENTS = new Set([
 	"t-table",
 	"t-kpi",
 	"t-card",
+	"t-bars",
 	"t-form",
 	"t-button",
 	"t-ask",
@@ -36,7 +37,7 @@ const ATTR_NAME = /^[a-z][a-z0-9-]*$/i;
 /**
  * Turns Markdown into pieces: sanitized HTML, and the elements of fenced blocks. A fence is
  * ```t-chart #revenue, then a JSON body. A body is the attributes of the element. The body of
- * t-chart is its spec.
+ * t-chart is its spec, plus the block keys values (inline rows) and height.
  */
 export class MarkdownRenderer {
 	readonly #sanitizer = new Sanitizer();
@@ -92,15 +93,36 @@ export class MarkdownRenderer {
 		if (body === null || typeof body !== "object" || Array.isArray(body)) {
 			return { kind: "error", id, message: `The body of ${label} must be a JSON object` };
 		}
-		if (name === "t-chart") return { kind: "element", name, id, attrs: { spec: code.text } };
-		return { kind: "element", name, id, ...this.#attributes(body as Record<string, unknown>) };
+		if (name === "t-chart")
+			return { kind: "element", name, id, attrs: this.#chart(code.text, body) };
+		// A t-bars flag can be false, so false stays as text there.
+		const keepFalse = name === "t-bars";
+		return {
+			kind: "element",
+			name,
+			id,
+			...this.#attributes(body as Record<string, unknown>, keepFalse),
+		};
 	}
 
-	#attributes(body: Record<string, unknown>): { attrs: Record<string, string>; text?: string } {
+	/** The spec of a chart body. The block keys values and height become attributes. */
+	#chart(text: string, body: object): Record<string, string> {
+		const { values, height, ...rest } = body as Record<string, unknown>;
+		if (values === undefined && height === undefined) return { spec: text };
+		const attrs: Record<string, string> = { spec: JSON.stringify(rest) };
+		if (values !== undefined) attrs.values = JSON.stringify(values);
+		if (height !== undefined && height !== null) attrs.height = String(height);
+		return attrs;
+	}
+
+	#attributes(
+		body: Record<string, unknown>,
+		keepFalse = false,
+	): { attrs: Record<string, string>; text?: string } {
 		const attrs: Record<string, string> = {};
 		let text: string | undefined;
 		for (const [key, value] of Object.entries(body)) {
-			if (value === null || value === false || value === undefined) continue;
+			if (value === null || value === undefined || (value === false && !keepFalse)) continue;
 			const v = typeof value === "string" ? value : value === true ? "" : JSON.stringify(value);
 			if (key === "text") text = v;
 			else if (ATTR_NAME.test(key) && !FORBIDDEN_ATTR.test(key)) attrs[key] = v;
