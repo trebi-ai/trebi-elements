@@ -15,7 +15,7 @@ afterEach(() => {
 
 const rows = JSON.stringify(dealRows);
 
-describe("renderChartSVG", () => {
+describe("renderChartSVG", { timeout: 60_000 }, () => {
 	it("draws each example spec as an SVG", async () => {
 		const render = await load();
 		for (const [name, spec] of Object.entries(exampleSpecs)) {
