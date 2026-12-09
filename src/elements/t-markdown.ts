@@ -5,27 +5,26 @@ import { messageOf, type State, TElement } from "./base";
 import { isSnapshottable, settled } from "./snapshot";
 
 const STYLE = `
-:host { display: block; line-height: 1.55; }
-[part="content"] { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+:host { display: block; line-height: 1.54; }
+[part="content"] { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 [part="content"] > * { margin: 0; }
-h1 { font-size: 26px; font-weight: 700; line-height: 1.25; }
-h2 { font-size: 20px; font-weight: 600; line-height: 1.3; }
-h3 { font-size: 17px; font-weight: 600; line-height: 1.35; }
-h4, h5, h6 { font-size: 14px; font-weight: 600; }
-ul, ol { padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
-li > ul, li > ol { margin-top: 4px; }
-a { color: var(--t-primary); }
-code { font: 12px var(--t-font-mono); background: var(--t-muted); padding: 1px 5px; border-radius: 4px; }
-pre { overflow: auto; background: var(--t-muted); border-radius: var(--t-radius, 8px); padding: 12px 14px; }
-pre code { background: none; padding: 0; font-size: 12px; }
-blockquote { border-left: 3px solid var(--t-border-strong); padding-left: 12px; color: var(--t-muted-foreground); }
+h1 { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.3px; }
+h2, h3 { font-size: 15px; font-weight: 600; line-height: 22px; }
+h4, h5, h6 { font-size: 13px; font-weight: 600; }
+strong, b { font-weight: 600; }
+ul, ol { padding-left: 16px; }
+a { color: var(--t-primary); text-underline-offset: 2px; }
+code { font: 12px var(--t-font-mono); }
+pre { overflow: auto; background: var(--t-muted); border-radius: 6px; padding: 8px; font: 12px/16px var(--t-font-mono); }
+blockquote { background: var(--t-muted); border-radius: 6px; padding: 8px 12px; color: var(--t-muted-foreground); }
 blockquote > :first-child { margin-top: 0; }
 blockquote > :last-child { margin-bottom: 0; }
 hr { border: 0; border-top: 1px solid var(--t-border); width: 100%; }
 img { max-width: 100%; height: auto; border-radius: 6px; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th { text-align: left; color: var(--t-muted-foreground); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--t-border); }
-td { padding: 6px 8px; border-bottom: 1px solid var(--t-border-soft); }
+[part="table"] { overflow-x: auto; }
+table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 12px; line-height: 16px; }
+th, td { border: 1px solid var(--t-border); padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: var(--t-muted); font-weight: 500; }
 mark[part="anchor"] { background: color-mix(in oklch, var(--t-wait) 25%, transparent); color: inherit; border-radius: 3px; cursor: pointer; }
 t-chart[data-block], t-kpi[data-block], t-bars[data-block], t-ask[data-block] { border: 1px solid var(--t-border); border-radius: 10px; padding: 12px 14px; }
 [data-block] { scroll-margin-top: 16px; }
@@ -172,7 +171,16 @@ export class TMarkdown extends TElement {
 	}
 
 	#node(p: Piece): Node {
-		if (p.kind === "html") return p.fragment;
+		if (p.kind === "html") {
+			// A wide table scrolls in its own box.
+			for (const table of p.fragment.querySelectorAll("table")) {
+				const box = document.createElement("div");
+				box.setAttribute("part", "table");
+				table.replaceWith(box);
+				box.append(table);
+			}
+			return p.fragment;
+		}
 		if (p.kind === "error") return this.#error(p.message);
 		const el = document.createElement(p.name);
 		for (const [k, v] of Object.entries(p.attrs)) el.setAttribute(k, v);

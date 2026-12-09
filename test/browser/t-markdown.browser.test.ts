@@ -133,6 +133,18 @@ describe("t-markdown", () => {
 		expect(md.shadowRoot?.textContent).toContain("After.");
 	});
 
+	it("puts a wide table in a box that scrolls, and keeps a narrow table at full width", async () => {
+		mount("<style>body { width: 400px; }</style>");
+		const wide = `| ${Array.from({ length: 12 }, (_, i) => `Column ${i}`).join(" | ")} |\n|${" --- |".repeat(12)}\n| ${"value ".repeat(12).trim().split(" ").join(" | ")} |`;
+		const el = await render(`${wide}\n\n| A | B |\n| --- | --- |\n| 1 | 2 |`);
+		const boxes = el.shadowRoot?.querySelectorAll<HTMLElement>('[part="table"]') ?? [];
+		expect(boxes).toHaveLength(2);
+		expect(boxes[0].querySelector("table")).not.toBeNull();
+		expect(boxes[0].scrollWidth).toBeGreaterThan(boxes[0].clientWidth);
+		const narrow = boxes[1].querySelector("table") as HTMLTableElement;
+		expect(narrow.getBoundingClientRect().width).toBe(boxes[1].getBoundingClientRect().width);
+	});
+
 	it("groups adjacent t-kpi blocks in one row", async () => {
 		const kpi = (n: number) => fence(`t-kpi #k${n}`, `{"label":"K${n}","text":"${n}"}`);
 		const md = await render(`${kpi(1)}\n\n${kpi(2)}\n${kpi(3)}\n\nBetween.\n\n${kpi(4)}\n\nAfter.`);
