@@ -137,12 +137,14 @@ describe("t-markdown", () => {
 		mount("<style>body { width: 400px; }</style>");
 		const wide = `| ${Array.from({ length: 12 }, (_, i) => `Column ${i}`).join(" | ")} |\n|${" --- |".repeat(12)}\n| ${"value ".repeat(12).trim().split(" ").join(" | ")} |`;
 		const el = await render(`${wide}\n\n| A | B |\n| --- | --- |\n| 1 | 2 |`);
-		const boxes = el.shadowRoot?.querySelectorAll<HTMLElement>('[part="table"]') ?? [];
-		expect(boxes).toHaveLength(2);
-		expect(boxes[0].querySelector("table")).not.toBeNull();
-		expect(boxes[0].scrollWidth).toBeGreaterThan(boxes[0].clientWidth);
-		const narrow = boxes[1].querySelector("table") as HTMLTableElement;
-		expect(narrow.getBoundingClientRect().width).toBe(boxes[1].getBoundingClientRect().width);
+		const [wideBox, narrowBox, ...rest] =
+			el.shadowRoot?.querySelectorAll<HTMLElement>('[part="table"]') ?? [];
+		if (!wideBox || !narrowBox) throw new Error("no table box");
+		expect(rest).toHaveLength(0);
+		expect(wideBox.querySelector("table")).not.toBeNull();
+		expect(wideBox.scrollWidth).toBeGreaterThan(wideBox.clientWidth);
+		const narrow = narrowBox.querySelector("table") as HTMLTableElement;
+		expect(narrow.getBoundingClientRect().width).toBe(narrowBox.getBoundingClientRect().width);
 	});
 
 	it("groups adjacent t-kpi blocks in one row", async () => {
